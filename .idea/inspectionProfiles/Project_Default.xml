@@ -1,0 +1,35 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="boto3" />
+          <option value="botocore" />
+          <option value="cryptography" />
+          <option value="envs" />
+          <option value="jmespath" />
+          <option value="pycognito" />
+          <option value="PyJWT" />
+          <option value="s3transfer" />
+          <option value="certifi" />
+          <option value="cffi" />
+          <option value="charset-normalizer" />
+          <option value="idna" />
+          <option value="pycparser" />
+          <option value="python-dateutil" />
+          <option value="requests" />
+          <option value="six" />
+          <option value="urllib3" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyUnresolvedReferencesInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredIdentifiers">
+        <list>
+          <option value="frontend.tabs.datasets_tab.qgis" />
+        </list>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>

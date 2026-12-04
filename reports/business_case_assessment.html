@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business case assessment: predicting negative reviews (Olist)</title>
+<!-- updated 3 Dec 2026: professor feedback, traceability, feature list, Random Forest as MVP -->
+<style>
+  :root { --fg:#1d2433; --muted:#5b6475; --line:#e3e6ec; --bg:#ffffff; --soft:#f6f7f9; --accent:#2f5fb3; --warn:#b4541a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e6e8ec; --muted:#a3abb9; --line:#323846; --bg:#16191f; --soft:#1e222a; --accent:#7ea6ec; --warn:#f0a06a; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:1.9rem; line-height:1.25; margin:0 0 8px; }
+  h2 { font-size:1.3rem; margin:44px 0 12px; padding-top:12px; border-top:1px solid var(--line); }
+  h3 { font-size:1.05rem; margin:28px 0 8px; }
+  p, li { max-width:72ch; }
+  .meta { color:var(--muted); font-size:.92rem; margin-bottom:28px; }
+  .verdict { background:var(--soft); border-left:4px solid var(--accent); padding:16px 20px; border-radius:4px; }
+  .verdict p { margin:.4em 0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 8px; font-size:.95rem; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; background:var(--soft); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; font-size:.75rem; font-weight:600; padding:0 6px; border-radius:3px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .tag.high { color:var(--accent); border-color:var(--accent); }
+  .tag.guess { color:var(--warn); border-color:var(--warn); }
+  .problem { margin:20px 0; }
+  .problem h3 { margin-bottom:4px; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; background:var(--soft); padding:1px 5px; border-radius:3px; }
+  blockquote { margin:12px 0; padding:12px 18px; background:var(--soft); border-radius:4px; }
+  .small { color:var(--muted); font-size:.88rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Can tree models predict negative reviews? A critical look at the business case</h1>
+<div class="meta">Olist Brazilian e-commerce dataset · assessment dated 3 December 2026 · figures computed read-only from <code>data/raw</code></div>
+
+<p class="small">Confidence tags:
+<span class="tag high">high</span> checked against the data ·
+<span class="tag">med</span> likely but not checked ·
+<span class="tag guess">guess</span> estimate.</p>
+
+<div class="verdict">
+<p><strong>Verdict: yes, the MVP is attainable, but the case needs four corrections.</strong></p>
+<p>There is a clear label and a strong driver (delivery delay), so tree models will learn from it. But:</p>
+<ol>
+<li><strong>"Accuracy" is the wrong measure.</strong> With 14.7% negatives, a model that always predicts "good review" scores 85.3%.</li>
+<li><strong>The baseline must be a simple delay rule, not the majority class.</strong> "Late or undelivered → negative" already reaches F1 0.52.</li>
+<li><strong>Structured features have a ceiling.</strong> 57% of negative reviews come from orders delivered on time. Their cause is probably the product, which no feature captures.</li>
+<li><strong>Following the professor's feedback, the MVP model is now a Random Forest.</strong> This means the "readable rules" promise must be rewritten: a forest gives feature importances, not one flowchart.</li>
+</ol>
+</div>
+
+<h2>The case as stated</h2>
+<blockquote>
+<p><strong>What:</strong> How accurately can we classify whether an order receives a negative review (1–2 stars) or a non-negative review (3–5 stars) using a Decision Tree on structured order, delivery and product/payment features, and which decision rules drive dissatisfaction?</p>
+<p><strong>Why:</strong> Negative reviews hurt seller reputation and customer retention. A Decision Tree gives readable rules (delay thresholds, seller handover time, multi-item and shipping factors) so operations and logistics know where to act.</p>
+<p><strong>MVP:</strong> an order-level dataset joined from the tables, a Decision Tree with controlled <code>max_depth</code> and a baseline comparison, and a tree plot and feature-importance summary.</p>
+</blockquote>
+
+<h2>Professor feedback</h2>
+<table>
+<thead><tr><th>Feedback</th><th>Response</th></tr></thead>
+<tbody>
+<tr><td>1. Which features are you using for the model?</td><td>See <a href="#features">Feature list</a>: each feature with its definition, source columns and when it is known.</td></tr>
+<tr><td>2. A decision tree by itself is weak; use a forest (ensemble) as the MVP.</td><td>Agreed. The Random Forest becomes the main model, and one shallow tree stays only to illustrate the main rules. See <a href="#models">Models</a>.</td></tr>
+</tbody>
+</table>
+
+<h2>Tracing a review to a product and a store</h2>
+<p>A review is linked to an <strong>order</strong>, not to a product or a seller: the review table has no product or seller column <span class="tag high">high</span>. But each row of <code>order_items</code> holds both a <code>product_id</code> and a <code>seller_id</code>, so the review can be traced through the order:</p>
+<pre style="background:var(--soft);padding:12px 16px;border-radius:4px;overflow-x:auto;font-size:.9rem">review ──order_id──► order ──order_id──► order_items ──seller_id──► seller (store)
+                                               └──product_id──► product</pre>
+<table>
+<thead><tr><th>Order type</th><th class="num">Share</th><th>Review traces to…</th></tr></thead>
+<tbody>
+<tr><td>One seller</td><td class="num">98.7% of delivered orders (94,571)</td><td>exactly one store</td></tr>
+<tr><td>One distinct product</td><td class="num">96.7% of reviewed orders</td><td>exactly one product</td></tr>
+<tr><td>Several sellers</td><td class="num">1.3% (1,261)</td><td>several stores: cannot tell which one</td></tr>
+</tbody>
+</table>
+<p>All figures <span class="tag high">high</span>. <code>order_items</code> has one row per unit: 9.9% of orders have two or more rows, but only 3.3% contain different products. For the prediction itself this is not a problem: the label and the features are both at order level, and "number of sellers" becomes a feature.</p>
+
+<h2>What supports the idea</h2>
+
+<h3>Delivery delay is a strong driver <span class="tag high">high</span></h3>
+<p>For delivered orders, 62.4% of late orders got 1–2 stars, against 9.3% of orders delivered on time. The negative rate rises steeply with the days late against the estimated delivery date:</p>
+<table>
+<thead><tr><th>Delivered vs. estimate</th><th class="num">Orders</th><th class="num">Negative rate</th></tr></thead>
+<tbody>
+<tr><td>More than 10 days early</td><td class="num">61,523</td><td class="num">8.9%</td></tr>
+<tr><td>6–10 days early</td><td class="num">20,032</td><td class="num">9.6%</td></tr>
+<tr><td>0–5 days early</td><td class="num">7,888</td><td class="num">11.4%</td></tr>
+<tr><td>1–3 days late</td><td class="num">1,852</td><td class="num">32.1%</td></tr>
+<tr><td>4–7 days late</td><td class="num">1,748</td><td class="num">67.7%</td></tr>
+<tr><td>8–14 days late</td><td class="num">1,446</td><td class="num">80.2%</td></tr>
+<tr><td>More than 14 days late</td><td class="num">1,335</td><td class="num">78.4%</td></tr>
+</tbody>
+</table>
+<p>A tree will find thresholds like these, and they make good readable rules.</p>
+
+<h3>Undelivered orders are almost always negative <span class="tag high">high</span></h3>
+<table>
+<thead><tr><th>Order status (reviewed orders)</th><th class="num">Orders</th><th class="num">Negative rate</th></tr></thead>
+<tbody>
+<tr><td>delivered</td><td class="num">95,832</td><td class="num">12.8%</td></tr>
+<tr><td>shipped</td><td class="num">1,032</td><td class="num">69.6%</td></tr>
+<tr><td>canceled</td><td class="num">605</td><td class="num">76.9%</td></tr>
+<tr><td>unavailable</td><td class="num">595</td><td class="num">84.9%</td></tr>
+<tr><td>invoiced</td><td class="num">309</td><td class="num">82.8%</td></tr>
+<tr><td>processing</td><td class="num">295</td><td class="num">92.9%</td></tr>
+</tbody>
+</table>
+<p class="small">Statuses with fewer than 5 orders (approved, created) are left out.</p>
+
+<h3>Multi-item and multi-seller orders are riskier <span class="tag high">high</span></h3>
+<table>
+<thead><tr><th>Delivered orders</th><th class="num">Orders</th><th class="num">Negative rate</th></tr></thead>
+<tbody>
+<tr><td>1 item</td><td class="num">86,304</td><td class="num">11.3%</td></tr>
+<tr><td>2 or more items</td><td class="num">9,528</td><td class="num">26.7%</td></tr>
+<tr><td>1 seller</td><td class="num">94,571</td><td class="num">12.3%</td></tr>
+<tr><td>2 or more sellers</td><td class="num">1,261</td><td class="num">47.2%</td></tr>
+</tbody>
+</table>
+<p>This supports the factors in the "why". The multi-seller group is small, and split shipments probably arrive late, so part of this effect may be the delay again <span class="tag guess">guess</span>.</p>
+
+<h2>Problems with the case</h2>
+
+<div class="problem">
+<h3>1. "Accuracy" is the wrong measure <span class="tag high">high</span></h3>
+<p>14.7% of reviewed orders are negative. A model that always predicts "good review" reaches 85.3% accuracy and catches no negative reviews. Report <strong>recall, precision and F1 for the negative class</strong> (or PR-AUC), and train with <code>class_weight='balanced'</code>.</p>
+</div>
+
+<div class="problem">
+<h3>2. Majority class is too easy a baseline <span class="tag high">high</span></h3>
+<p>The real question is whether the tree beats the obvious rule. Tested on all reviewed orders:</p>
+<table>
+<thead><tr><th>Rule: flag if late or never delivered</th><th class="num">Value</th></tr></thead>
+<tbody>
+<tr><td>Precision (negative class)</td><td class="num">0.67</td></tr>
+<tr><td>Recall (negative class)</td><td class="num">0.43</td></tr>
+<tr><td>F1 (negative class)</td><td class="num">0.52</td></tr>
+</tbody>
+</table>
+<p>If the tree does not clearly beat this, its decision rules only restate the rule. Use it as the main baseline.</p>
+</div>
+
+<div class="problem">
+<h3>3. There is a hard ceiling <span class="tag high">high</span></h3>
+<p>57% of negative reviews come from orders that were delivered on time. Those complaints are probably about the product itself (wrong item, poor quality, not as described) <span class="tag">med</span>, and no structured feature captures that. The review comment text might: 75% of negative reviews have a comment, against 36% of the others. But comments are written after the review, so they cannot be features.</p>
+<p>Expect modest recall. A realistic F1 for the negative class is around 0.5–0.6 <span class="tag guess">guess</span>. State this limit in the report rather than leaving it to be discovered.</p>
+</div>
+
+<div class="problem">
+<h3>4. Decide when the prediction is made</h3>
+<p>This is the biggest design choice:</p>
+<table>
+<thead><tr><th></th><th>After delivery: explain reviews</th><th>Before delivery: early warning</th></tr></thead>
+<tbody>
+<tr><td>Available features</td><td>Everything, including the actual delivery date and days late</td><td>Estimated delivery time, seller handover vs. <code>shipping_limit_date</code>, freight, distance, items, payment</td></tr>
+<tr><td>Expected scores</td><td>Higher</td><td>Lower</td></tr>
+<tr><td>Use to operations</td><td>Explains what went wrong after the fact</td><td>Shows where to act in time, which matches "where to take action"</td></tr>
+</tbody>
+</table>
+<p>If you mix the two, the case contradicts itself. Pick one and state it in the "what".</p>
+</div>
+
+<div class="problem">
+<h3>5. Undelivered orders will inflate the scores</h3>
+<p>About 2,800 reviewed orders have no delivery date, and 78% of them are negative <span class="tag high">high</span>. They are easy to predict, so including them makes the metrics look better than the model is. Either drop them, model only delivered orders, or report the two groups separately.</p>
+</div>
+
+<div class="problem">
+<h3>6. The tables need work before they join cleanly at order level <span class="tag high">high</span></h3>
+<ul>
+<li><strong>Reviews:</strong> 547 orders have more than one review, and <code>review_id</code> is not unique (98,410 unique ids across 99,224 rows). You need a rule, such as keeping the latest review.</li>
+<li><strong>Orders without a review:</strong> 768 of 99,441.</li>
+<li><strong>Items and payments:</strong> several rows per order. Aggregate them (item count, total price and freight, number of sellers, payment type and instalments).</li>
+<li><strong>Geolocation:</strong> many points per zip-code prefix. Average them before computing a customer–seller distance.</li>
+<li><strong>Timing:</strong> about 5% of reviews on delivered orders were created before the delivery date. Check whether these break the chosen prediction point.</li>
+</ul>
+</div>
+
+<div class="problem">
+<h3>7. Built-in feature importance can mislead <span class="tag">med</span></h3>
+<p>Impurity-based importance, the default in a Random Forest, favours continuous features with many split points, such as price or distance. With a forest as the MVP, the importance ranking becomes the main explanation, so check it with permutation importance on the test set.</p>
+</div>
+
+<h2 id="features">Feature list</h2>
+<p>One row per order. "Known at" says the earliest moment the feature exists. For an early-warning model use only <em>purchase</em> features (plus <em>handover</em> if predicting during shipping). For an explanatory model, <em>delivery</em> features may be added. Column names are proposals.</p>
+
+<h3>Target</h3>
+<table>
+<thead><tr><th>Feature</th><th>Definition</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td><code>is_negative</code></td><td>1 if <code>review_score</code> ≤ 2, else 0. For orders with several reviews, keep the latest.</td><td>reviews</td></tr>
+</tbody>
+</table>
+
+<h3>Features</h3>
+<table>
+<thead><tr><th>Feature</th><th>Definition</th><th>Source</th><th>Known at</th></tr></thead>
+<tbody>
+<tr><th colspan="4">Order</th></tr>
+<tr><td><code>n_items</code></td><td>Number of item rows (units) in the order</td><td>order_items</td><td>purchase</td></tr>
+<tr><td><code>n_products</code></td><td>Number of distinct <code>product_id</code></td><td>order_items</td><td>purchase</td></tr>
+<tr><td><code>n_sellers</code></td><td>Number of distinct <code>seller_id</code></td><td>order_items</td><td>purchase</td></tr>
+<tr><td><code>total_price</code></td><td>Sum of <code>price</code></td><td>order_items</td><td>purchase</td></tr>
+<tr><td><code>total_freight</code></td><td>Sum of <code>freight_value</code></td><td>order_items</td><td>purchase</td></tr>
+<tr><td><code>freight_ratio</code></td><td><code>total_freight</code> / <code>total_price</code></td><td>derived</td><td>purchase</td></tr>
+<tr><td><code>purchase_weekday</code>, <code>purchase_month</code></td><td>Day of week and month of <code>order_purchase_timestamp</code></td><td>orders</td><td>purchase</td></tr>
+
+<tr><th colspan="4">Payment</th></tr>
+<tr><td><code>payment_type</code></td><td>Type of the largest payment (credit_card, boleto, voucher, debit_card)</td><td>payments</td><td>purchase</td></tr>
+<tr><td><code>max_installments</code></td><td>Highest <code>payment_installments</code> in the order</td><td>payments</td><td>purchase</td></tr>
+<tr><td><code>n_payments</code></td><td>Number of payment rows (several methods or vouchers)</td><td>payments</td><td>purchase</td></tr>
+<tr><td><code>approval_hours</code></td><td><code>order_approved_at</code> − <code>order_purchase_timestamp</code>, in hours</td><td>orders</td><td>shortly after purchase</td></tr>
+
+<tr><th colspan="4">Product (for multi-product orders: of the most expensive item, or summed where noted)</th></tr>
+<tr><td><code>category</code></td><td><code>product_category_name</code>, translated to English</td><td>products, translation</td><td>purchase</td></tr>
+<tr><td><code>total_weight_g</code></td><td>Sum of <code>product_weight_g</code> over items</td><td>products</td><td>purchase</td></tr>
+<tr><td><code>total_volume_cm3</code></td><td>Sum of length × height × width over items</td><td>products</td><td>purchase</td></tr>
+<tr><td><code>photos_qty</code></td><td><code>product_photos_qty</code></td><td>products</td><td>purchase</td></tr>
+<tr><td><code>description_length</code></td><td><code>product_description_lenght</code> (spelling as in the source)</td><td>products</td><td>purchase</td></tr>
+
+<tr><th colspan="4">Seller</th></tr>
+<tr><td><code>seller_state</code></td><td>State of the seller</td><td>sellers</td><td>purchase</td></tr>
+<tr><td><code>seller_past_orders</code></td><td>Number of the seller's orders purchased <strong>before</strong> this order</td><td>order_items, orders</td><td>purchase</td></tr>
+<tr><td><code>seller_past_bad_rate</code></td><td>Share of the seller's earlier orders with 1–2 stars, counting only reviews answered <strong>before</strong> this order's purchase date. Empty for new sellers.</td><td>order_items, orders, reviews</td><td>purchase</td></tr>
+
+<tr><th colspan="4">Customer and logistics</th></tr>
+<tr><td><code>customer_state</code></td><td>State of the customer</td><td>customers</td><td>purchase</td></tr>
+<tr><td><code>same_state</code></td><td>1 if customer and seller are in the same state</td><td>customers, sellers</td><td>purchase</td></tr>
+<tr><td><code>distance_km</code></td><td>Straight-line distance between the mean coordinates of the customer's and seller's zip prefixes</td><td>geolocation</td><td>purchase</td></tr>
+<tr><td><code>promised_days</code></td><td><code>order_estimated_delivery_date</code> − purchase date, in days</td><td>orders</td><td>purchase</td></tr>
+
+<tr><th colspan="4">Seller handover</th></tr>
+<tr><td><code>handover_days</code></td><td><code>order_delivered_carrier_date</code> − purchase date, in days</td><td>orders</td><td>handover</td></tr>
+<tr><td><code>handover_late</code></td><td>1 if handed to the carrier after <code>shipping_limit_date</code></td><td>orders, order_items</td><td>handover</td></tr>
+
+<tr><th colspan="4">Delivery (explanatory model only)</th></tr>
+<tr><td><code>delivery_days</code></td><td><code>order_delivered_customer_date</code> − purchase date, in days</td><td>orders</td><td>delivery</td></tr>
+<tr><td><code>days_late</code></td><td><code>order_delivered_customer_date</code> − <code>order_estimated_delivery_date</code>, in days</td><td>orders</td><td>delivery</td></tr>
+<tr><td><code>is_late</code></td><td>1 if <code>days_late</code> &gt; 0</td><td>derived</td><td>delivery</td></tr>
+</tbody>
+</table>
+
+<h3>Deliberately left out</h3>
+<ul>
+<li><strong>Review comment text and review dates:</strong> written together with or after the score, so using them would leak the answer.</li>
+<li><strong>Identifiers</strong> (<code>order_id</code>, <code>customer_id</code>, <code>product_id</code>, <code>seller_id</code>): no meaning as numbers; the seller is represented by its history features instead.</li>
+<li><strong>Raw zip prefixes and city names:</strong> too many distinct values; represented by state and distance.</li>
+<li><strong><code>order_status</code>:</strong> handled by the decision on undelivered orders (problem 5), not as a feature.</li>
+</ul>
+
+<h2 id="models">Models</h2>
+<table>
+<thead><tr><th>Model</th><th>Fit for this case</th></tr></thead>
+<tbody>
+<tr><td><strong>Random Forest</strong> (MVP, after professor feedback)</td><td>Main model. Usually more accurate and more stable than one tree <span class="tag">med</span>. Explained through feature importance (checked with permutation importance), not through one flowchart. Tune number of trees, <code>max_depth</code> and <code>min_samples_leaf</code> with cross-validation, and use <code>class_weight='balanced'</code>.</td></tr>
+<tr><td>Single decision tree (depth 3–4)</td><td>Supporting role: shows the main rules as a readable flowchart for operations. If its score is close to the forest's, little accuracy is lost by reading it.</td></tr>
+<tr><td>Linear regression</td><td>No: the target is a class, not a number. Logistic regression would be a good second model, but it is not on your list.</td></tr>
+<tr><td>Time series</td><td>Not for this target. Useful only as background, e.g. the negative rate per month around peak delivery periods <span class="tag guess">guess</span>.</td></tr>
+<tr><td>k-NN</td><td>Good as an accuracy comparison. Gives no rules, needs scaled features, and is slow at prediction time on about 96k rows <span class="tag">med</span>.</td></tr>
+<tr><td>SVM</td><td>Same role: a comparison. May score slightly higher but explains nothing. On 96k rows use a linear SVM or train on a sample <span class="tag">med</span>.</td></tr>
+</tbody>
+</table>
+<p><strong>Suggested ladder:</strong> majority class → late-or-undelivered rule → single shallow tree → <strong>Random Forest (MVP)</strong>, optionally with k-NN or SVM as an extra comparison. Each step must beat the one before it on recall and F1 for the negative class.</p>
+
+<h2>Suggested rewording of the "what"</h2>
+<blockquote>
+<p>How well (recall and F1 for 1–2 stars) can a Random Forest flag negative reviews from features available <strong>[at / before] delivery</strong>, compared with a simple late-delivery rule and a single shallow decision tree, and which features beyond lateness drive dissatisfaction?</p>
+</blockquote>
+
+<h2>Method notes</h2>
+<ul class="small">
+<li>Label: <code>review_score</code> ≤ 2 = negative. For orders with several reviews, the latest by <code>review_answer_timestamp</code> was kept (98,673 reviewed orders).</li>
+<li>Days late = <code>order_delivered_customer_date</code> − <code>order_estimated_delivery_date</code>, in whole days.</li>
+<li>Item and seller counts come from <code>olist_order_items_dataset.csv</code>, aggregated per order.</li>
+<li>These are descriptive checks, not a trained model. No train/test split was used, so the baseline figures are in-sample.</li>
+<li>Before training: the Python kernel the notebook currently uses has no scikit-learn installed.</li>
+</ul>
+
+</main>
+</body>
+</html>
