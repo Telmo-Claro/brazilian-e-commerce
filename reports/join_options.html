@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joining the Olist tables: options</title>
+<style>
+  :root { --fg:#1d2433; --muted:#5b6475; --line:#e3e6ec; --bg:#ffffff; --soft:#f6f7f9; --accent:#2f5fb3; --warn:#b4541a; --ok:#2e7d4f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e6e8ec; --muted:#a3abb9; --line:#323846; --bg:#16191f; --soft:#1e222a; --accent:#7ea6ec; --warn:#f0a06a; --ok:#7cc79a; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:1.9rem; line-height:1.25; margin:0 0 8px; }
+  h2 { font-size:1.3rem; margin:44px 0 12px; padding-top:12px; border-top:1px solid var(--line); }
+  h3 { font-size:1.05rem; margin:28px 0 8px; }
+  p, li { max-width:72ch; }
+  .meta { color:var(--muted); font-size:.92rem; margin-bottom:28px; }
+  .verdict { background:var(--soft); border-left:4px solid var(--accent); padding:16px 20px; border-radius:4px; }
+  .verdict p { margin:.4em 0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 8px; font-size:.95rem; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; background:var(--soft); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; font-size:.75rem; font-weight:600; padding:0 6px; border-radius:3px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .tag.high { color:var(--accent); border-color:var(--accent); }
+  .tag.guess { color:var(--warn); border-color:var(--warn); }
+  .bad { color:var(--warn); font-weight:600; }
+  .good { color:var(--ok); font-weight:600; }
+  .option { margin:20px 0; padding:4px 20px 12px; border:1px solid var(--line); border-radius:6px; }
+  .option.rec { border-color:var(--accent); border-width:2px; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; background:var(--soft); padding:1px 5px; border-radius:3px; }
+  pre { background:var(--soft); padding:12px 16px; border-radius:4px; overflow-x:auto; font-size:.88rem; line-height:1.45; }
+  .small { color:var(--muted); font-size:.88rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Joining the Olist tables: what are the options?</h1>
+<div class="meta">Olist Brazilian e-commerce dataset · 4 December 2026 · all figures computed read-only from <code>data/raw</code> with pandas · builds on <a href="olist_profile.html">the profile</a> and <a href="business_case_assessment.html">the business case assessment</a></div>
+
+<p class="small">Confidence tags:
+<span class="tag high">high</span> checked against the data ·
+<span class="tag">med</span> likely but not checked ·
+<span class="tag guess">guess</span> estimate.</p>
+
+<div class="verdict">
+<p><strong>Recommendation: build two tables with one script, not one big merge.</strong></p>
+<ol>
+<li><strong>An order table</strong> (one row per order, 99,441 rows) as the main table. Your target, a negative review, is per order, so the model and most of the exploration work here.</li>
+<li><strong>An item table</strong> (one row per item sold, 112,650 rows) for questions about products, categories and sellers.</li>
+</ol>
+<p>Simply merging all 9 tables looks easier, but it silently gives wrong answers. In this data it <span class="bad">inflates the total revenue by 5%, payments by 29% and the negative-review rate from 14.7% to 16.4%</span> <span class="tag high">high</span>.</p>
+</div>
+
+<h2>Why joining is not a single merge</h2>
+<p>The 9 tables have different <strong>grains</strong>, meaning one row stands for different things in each:</p>
+<pre>                     customers (1 per order)          geolocation (≈53 points per zip prefix!)
+                           │ customer_id                    ┆ zip prefix
+                           ▼                                ┆
+ reviews ──order_id──►  ORDERS  ◄──order_id── payments      ┆
+ (1–3 per order)       99,441 rows             (1–29 per order)
+                           ▲
+                           │ order_id
+                      order_items  (1–21 per order)
+                       │        │
+            product_id ▼        ▼ seller_id
+                  products    sellers ┄┄zip prefix┄┄ geolocation
+                     │ category
+                     ▼
+                 translation</pre>
+
+<table>
+<thead><tr><th>Table</th><th>One row is…</th><th class="num">Rows</th><th class="num">Orders with &gt;1 row</th><th class="num">Max per order</th></tr></thead>
+<tbody>
+<tr><td><code>orders</code></td><td>an order</td><td class="num">99,441</td><td class="num">–</td><td class="num">1</td></tr>
+<tr><td><code>customers</code></td><td>an order's customer id (not a person: 96,096 unique people)</td><td class="num">99,441</td><td class="num">–</td><td class="num">1</td></tr>
+<tr><td><code>order_items</code></td><td>one unit sold</td><td class="num">112,650</td><td class="num">9,803</td><td class="num">21</td></tr>
+<tr><td><code>order_payments</code></td><td>one payment (card, voucher, …)</td><td class="num">103,886</td><td class="num">2,961</td><td class="num">29</td></tr>
+<tr><td><code>order_reviews</code></td><td>one review</td><td class="num">99,224</td><td class="num">547</td><td class="num">3</td></tr>
+<tr><td><code>products</code></td><td>a product</td><td class="num">32,951</td><td class="num">–</td><td class="num">–</td></tr>
+<tr><td><code>sellers</code></td><td>a seller</td><td class="num">3,095</td><td class="num">–</td><td class="num">–</td></tr>
+<tr><td><code>geolocation</code></td><td>a GPS point in a zip prefix</td><td class="num">1,000,163</td><td class="num">–</td><td class="num">–</td></tr>
+<tr><td><code>translation</code></td><td>a category name</td><td class="num">71</td><td class="num">–</td><td class="num">–</td></tr>
+</tbody>
+</table>
+<p class="small">All <span class="tag high">high</span>. When two "many" tables (items and payments) are merged onto the same order, their rows multiply. That is the source of every problem below.</p>
+
+<h2>The options</h2>
+
+<div class="option">
+<h3>Option A. Merge everything into one flat table <span class="bad">(not recommended)</span></h3>
+<p><code>orders.merge(customers).merge(items).merge(payments).merge(reviews).merge(products).merge(sellers)…</code>, with geolocation left out. Measured result <span class="tag high">high</span>:</p>
+<table>
+<thead><tr><th>Check</th><th class="num">Naive merge</th><th class="num">True value</th><th class="num">Error</th></tr></thead>
+<tbody>
+<tr><td>Rows (orders are 99,441)</td><td class="num">119,143</td><td class="num">–</td><td class="num">12,947 orders appear more than once</td></tr>
+<tr><td>Worst order (3 items × 21 payments)</td><td class="num">63 rows</td><td class="num">1 order</td><td class="num">×63</td></tr>
+<tr><td>Total item price (R$)</td><td class="num">14,273,700</td><td class="num">13,591,644</td><td class="num bad">+5.0%</td></tr>
+<tr><td>Total payments (R$)</td><td class="num">20,579,664</td><td class="num">16,008,872</td><td class="num bad">+28.6%</td></tr>
+<tr><td>Negative-review rate</td><td class="num">16.4%</td><td class="num">14.7%</td><td class="num bad">+1.7 pts</td></tr>
+</tbody>
+</table>
+<p>Adding geolocation by zip prefix makes it worse: the customers table alone grows from 99,441 to <span class="bad">15,083,733 rows</span> <span class="tag high">high</span>, because each prefix has about 53 GPS points.</p>
+<p><strong>For:</strong> one line of code, and every column is in one place. <strong>Against:</strong> every <code>sum</code>, <code>mean</code> and <code>value_counts</code> is weighted by how many items and payments an order has. Orders with many items are also the ones with more bad reviews (26.7% vs 11.3%), so the error is biased, not random. A model trained on this sees the same order many times, and the copies can end up in both train and test.</p>
+</div>
+
+<div class="option rec">
+<h3>Option B. Order table: one row per order <span class="good">(recommended, main table)</span></h3>
+<p>Start from <code>orders</code>. First <strong>summarise</strong> each "many" table down to one row per order, then join:</p>
+<ul>
+<li><code>order_items</code> → number of items, distinct products and sellers, total price and freight, and the product and category of the most expensive item.</li>
+<li><code>order_payments</code> → main payment type, highest number of instalments, number of payments, amount paid.</li>
+<li><code>order_reviews</code> → keep the <strong>latest</strong> review per order (by <code>review_answer_timestamp</code>), giving <code>review_score</code> and <code>is_negative</code>.</li>
+<li><code>customers</code>, <code>sellers</code> → state, and coordinates taken from geolocation <strong>averaged per zip prefix first</strong> (1,000,163 → 19,015 rows), so the customer–seller distance can be computed.</li>
+<li>Derived dates: promised days, handover days, days late, <code>is_late</code>.</li>
+</ul>
+<p>Result: <strong>99,441 rows</strong>, exactly one per order. 98,673 have a review, 98,666 have items and 99,440 have a payment <span class="tag high">high</span>. This is the feature list in the business case assessment, almost as written.</p>
+<p><strong>For:</strong> one row per order matches the target, and totals and rates come out right. It feeds the Random Forest directly, and every column is already a candidate feature. <strong>Against:</strong> detail is lost inside an order. 3,236 orders (3.3%) hold more than one product and 727 hold more than one category <span class="tag high">high</span>. For those you choose a rule (such as "the most expensive item") and accept the simplification.</p>
+</div>
+
+<div class="option rec">
+<h3>Option C. Item table: one row per item sold <span class="good">(recommended, second table)</span></h3>
+<p>Start from <code>order_items</code>, then join the order, its latest review, the product with its English category, and the seller. Result: <strong>112,650 rows</strong>, of which 111,708 have a review <span class="tag high">high</span>. Without first keeping one review per order it would be 113,314 rows, so the same rule from option B is needed here.</p>
+<p><strong>For:</strong> this is the natural table for "which categories and which sellers get bad reviews?", with no information lost on multi-product orders. <strong>Against:</strong> an order with 3 items repeats its review 3 times. Use it to describe products and sellers, not to train the order model, and count reviews with <code>order_id.nunique()</code>, not with <code>len()</code>.</p>
+</div>
+
+<div class="option">
+<h3>Option D. No joined table: keep the 9 tables and join per question</h3>
+<p>Write a few helper functions (or SQL queries with DuckDB) and join only what each question needs.</p>
+<p><strong>For:</strong> most flexible, and nothing is ever lost. <strong>Against:</strong> every analysis repeats the join logic, so the fan-out mistakes from option A can come back at any time and in any group member's code. DuckDB is not installed in <code>.venv</code> <span class="tag high">high</span>. For a group project this is the most work, not the least <span class="tag">med</span>.</p>
+</div>
+
+<h2>Side by side</h2>
+<table>
+<thead><tr><th></th><th>A. Flat merge</th><th>B. Order table</th><th>C. Item table</th><th>D. Per question</th></tr></thead>
+<tbody>
+<tr><td>Rows</td><td class="num">119,143</td><td class="num">99,441</td><td class="num">112,650</td><td>varies</td></tr>
+<tr><td>Totals and rates correct</td><td class="bad">no</td><td class="good">yes</td><td>per item yes, per order only if counted by order</td><td>if done right every time</td></tr>
+<tr><td>Fits the model target</td><td class="bad">no</td><td class="good">yes</td><td>no</td><td>–</td></tr>
+<tr><td>Product and seller detail</td><td>yes, but duplicated</td><td>summarised</td><td class="good">full</td><td class="good">full</td></tr>
+<tr><td>Effort</td><td>lowest, until the bugs appear</td><td>one script</td><td>same script</td><td>highest</td></tr>
+</tbody>
+</table>
+
+<h2>How to build it (proposal)</h2>
+<ul>
+<li><strong>One script</strong>, <code>scripts/build_tables.py</code>, reads <code>data/raw</code> and writes <code>data/processed/orders.csv</code> and <code>data/processed/items.csv</code>. The notebook then loads 2 files instead of 9, and the join logic lives in one place the whole group shares.</li>
+<li>The script <strong>checks itself</strong>: one row per order, totals equal to the raw tables, no orders lost. If a check fails, it stops.</li>
+<li><code>data/processed/</code> is regenerated, never edited by hand, and stays out of git (see the open <code>.gitignore</code> question).</li>
+<li>Nothing is dropped or imputed in this step. Undelivered orders and orders without a review stay in, with flags, and the filtering happens in the analysis where it can be seen.</li>
+</ul>
+
+<h2>Decisions for you</h2>
+<table>
+<thead><tr><th>#</th><th>Question</th><th>My suggestion</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Which tables: B only, or B and C?</td><td>B and C: they come from one script and C costs little extra.</td></tr>
+<tr><td>2</td><td>Orders with several reviews (547): which review counts?</td><td>The latest by <code>review_answer_timestamp</code>, as in the business case.</td></tr>
+<tr><td>3</td><td>Multi-product orders in table B: whose product attributes?</td><td>The most expensive item's category, photos and description length; weight and volume summed.</td></tr>
+<tr><td>4</td><td>File format: CSV or Parquet?</td><td>CSV for now, with no new dependency. Parquet keeps dates and types and is faster, but needs <code>pyarrow</code> added to <code>requirements.txt</code>.</td></tr>
+<tr><td>5</td><td>Script or notebook cells?</td><td>Script: reproducible, testable, and it keeps the notebook about analysis.</td></tr>
+</tbody>
+</table>
+
+<h2>Method notes</h2>
+<ul class="small">
+<li>All joins are left joins starting from the table named. Zip prefixes were read as text, so leading zeros are kept.</li>
+<li>"True value" totals are sums over the raw <code>order_items.price</code> and <code>order_payments.payment_value</code>.</li>
+<li>Negative rate: <code>review_score ≤ 2</code>. The 14.7% is over 98,673 orders using the latest review. The 16.4% is over the rows of the naive merge.</li>
+<li>Not checked here: whether <code>data/raw</code> is byte-identical to the Nextcloud source the profile was run on. The row counts match the profile.</li>
+</ul>
+
+</main>
+</body>
+</html>
