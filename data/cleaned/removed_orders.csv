@@ -1,3 +1,10 @@
 order_id,reason,decided_in
+bfbd0f9bdef84302105ad712db648a6c,"no payment row in the raw data (delivered, 3 items, 1 review)","data_cleaning/order_payments.ipynb, Step 7"
+1950d777989f6a877539f53795b4c3c3,status canceled but has a delivery date; 4 reviews say it never arrived,"data_cleaning/orders.ipynb, Step 4"
+2c45c33d2f9cb8ff8b1c86cc28c11c30,status canceled but has a delivery date; 4 reviews say it never arrived,"data_cleaning/orders.ipynb, Step 4"
+65d1e226dfaeb8cdc42f665422522d14,status canceled but has a delivery date; 4 reviews say it never arrived,"data_cleaning/orders.ipynb, Step 4"
+770d331c84e5b214bd9dc70a10b829d0,status canceled but has a delivery date; 4 reviews say it never arrived,"data_cleaning/orders.ipynb, Step 4"
+8beb59392e21af5eb9547ae1a9938d06,status canceled but has a delivery date; 4 reviews say it never arrived,"data_cleaning/orders.ipynb, Step 4"
+dabf2b0e35b423f94618bf965fcb7514,status canceled but has a delivery date; 4 reviews say it never arrived,"data_cleaning/orders.ipynb, Step 4"
 ab4354630db26a599455989a1091e50f,"seller 2a167ca73899c85001a837d8fb4962f6: zip prefix 37540 (MG) contradicts city/state (sao paulo, SP)","data_cleaning/sellers.ipynb, Step 4"
 fa752aebeda0a3f9a2626bc507550c3f,"seller 2a167ca73899c85001a837d8fb4962f6: zip prefix 37540 (MG) contradicts city/state (sao paulo, SP)","data_cleaning/sellers.ipynb, Step 4"

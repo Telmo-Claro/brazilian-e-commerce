@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data cleaning: every change, and why</title>
+<style>
+  :root { --fg:#1f2533; --muted:#5d6577; --line:#e4e7ee; --bg:#fdfdfb; --soft:#f3f5f9; --accent:#2b5cb0; --warn:#b4541a; --ok:#2e7d4f; color-scheme:light; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:17px/1.7 "Nunito","Varela Round","Quicksand",ui-rounded,"SF Pro Rounded","Ubuntu","Noto Sans",system-ui,sans-serif;
+         -webkit-font-smoothing:antialiased; }
+  main { max-width:920px; margin:0 auto; padding:52px 26px 90px; }
+  h1 { font-size:2rem; line-height:1.25; margin:0 0 8px; }
+  h2 { font-size:1.4rem; margin:52px 0 12px; padding-top:16px; border-top:1px solid var(--line); }
+  h3 { font-size:1.1rem; margin:30px 0 8px; }
+  p, li { max-width:72ch; }
+  li { margin:4px 0; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:30px; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 10px; font-size:.95rem; }
+  th, td { text-align:left; padding:9px 11px; border-bottom:1px solid var(--line); vertical-align:top; }
+  thead th { background:var(--soft); font-weight:700; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tag { display:inline-block; font-size:.74rem; font-weight:700; padding:0 7px; border-radius:10px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .tag.high { color:var(--accent); border-color:var(--accent); }
+  .tag.guess { color:var(--warn); border-color:var(--warn); }
+  code { font-family:"Ubuntu Mono",ui-monospace,Consolas,monospace; font-size:.92em; background:var(--soft); padding:1px 6px; border-radius:6px; }
+  .box { background:var(--soft); border-radius:12px; padding:16px 20px; margin:16px 0; }
+  .box p:first-child { margin-top:0; } .box p:last-child { margin-bottom:0; }
+  .changed { color:var(--accent); font-weight:700; }
+  .kept { color:var(--ok); font-weight:700; }
+  .open { color:var(--warn); font-weight:700; }
+  .small { color:var(--muted); font-size:.9rem; }
+  nav ol { columns:2; padding-left:20px; }
+  @media (max-width:640px) { nav ol { columns:1; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Data cleaning: every change, and why</h1>
+<div class="meta">Brazilian e-commerce (Olist) group project · Milestone 1 · state of 6 December 2026 · source: the notebooks in <code>notebooks/data_cleaning/</code></div>
+
+<p>This report lists every change made to the nine raw tables, with the reason, and every case where we looked at a problem and chose to <strong>keep</strong> the data as it is. Every decision was made by the data engineer after looking at the evidence. All numbers come from the executed notebooks. The raw files in <code>data/raw/</code> are never changed; the cleaned tables are in <code>data/cleaned/</code>.</p>
+
+<p class="small">Confidence tags: <span class="tag high">high</span> checked in the notebook output · <span class="tag">med</span> likely, not proven · <span class="tag guess">guess</span> an assumption. Untagged numbers in this report are all <span class="tag high">high</span>. Labels: <span class="changed">changed</span> · <span class="kept">kept as is</span> · <span class="open">open</span>.</p>
+
+<nav>
+<ol>
+  <li><a href="#overview">Overview: before and after</a></li>
+  <li><a href="#removed">Orders removed from every table</a></li>
+  <li><a href="#assumptions">Assumptions to explain in the report</a></li>
+  <li><a href="#customers">customers</a></li>
+  <li><a href="#sellers">sellers</a></li>
+  <li><a href="#geolocation">geolocation</a></li>
+  <li><a href="#orders">orders</a></li>
+  <li><a href="#order_items">order_items</a></li>
+  <li><a href="#order_payments">order_payments</a></li>
+  <li><a href="#order_reviews">order_reviews</a></li>
+  <li><a href="#products">products</a></li>
+  <li><a href="#translation">product category translation</a></li>
+  <li><a href="#open">Still open</a></li>
+  <li><a href="#using">Using the cleaned files</a></li>
+</ol>
+</nav>
+
+<h2 id="overview">1. Overview: before and after</h2>
+<table>
+<thead><tr><th>Table</th><th class="num">Raw rows</th><th class="num">Cleaned rows</th><th>Main changes</th></tr></thead>
+<tbody>
+<tr><td>customers</td><td class="num">99,441</td><td class="num">99,441</td><td>Zip prefix as text; 11 city spellings merged</td></tr>
+<tr><td>sellers</td><td class="num">3,095</td><td class="num">3,094</td><td>Zip prefix as text; 34 states corrected; 1 seller removed</td></tr>
+<tr><td>geolocation (points)</td><td class="num">1,000,163</td><td class="num">720,309</td><td>Official IBGE city spelling; exact duplicates dropped; 27 points outside Brazil dropped</td></tr>
+<tr><td>geolocation (one row per prefix)</td><td class="num">–</td><td class="num">19,011</td><td>New file: the median location of each zip prefix</td></tr>
+<tr><td>orders</td><td class="num">99,441</td><td class="num">99,432</td><td>Dates converted; 9 orders removed; <code>dates_unreliable</code> flag added</td></tr>
+<tr><td>order_items</td><td class="num">112,650</td><td class="num">112,637</td><td>Date converted; items of removed orders dropped</td></tr>
+<tr><td>order_payments</td><td class="num">103,886</td><td class="num">103,869</td><td>Payments worth 0 dropped; numbering fixed; <code>payment_mismatch</code> flag added</td></tr>
+<tr><td>order_reviews</td><td class="num">99,224</td><td class="num">98,664</td><td>Dates converted; comments dropped; one review per order (the latest)</td></tr>
+<tr><td>products</td><td class="num">32,951</td><td class="num">32,951</td><td>Column names fixed; missing category = <code>unknown</code>; weight 0 = empty; 2 categories merged</td></tr>
+<tr><td>category translation</td><td class="num">71</td><td class="num">72</td><td>2 translations and <code>unknown</code> added; 4 typos fixed; 2 duplicate categories merged</td></tr>
+</tbody>
+</table>
+<p class="small">Every saved file is read back and compared with the table in memory. Every notebook was run at least twice in a row with the same result, so rerunning is safe.</p>
+
+<h3>Columns added, removed or renamed</h3>
+<table>
+<thead><tr><th>Table</th><th>Column</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>orders</td><td><code>dates_unreliable</code></td><td>Added: True for 1,382 orders whose dates are in an impossible order</td></tr>
+<tr><td>order_payments</td><td><code>payment_mismatch</code></td><td>Added: True for 303 orders (320 payment rows) where the amount paid differs from price + freight</td></tr>
+<tr><td>order_reviews</td><td><code>review_comment_title</code>, <code>review_comment_message</code></td><td>Removed</td></tr>
+<tr><td>products</td><td><code>product_name_length</code>, <code>product_description_length</code></td><td>Renamed from the misspelled <code>…_lenght</code></td></tr>
+</tbody>
+</table>
+
+<h2 id="removed">2. Orders removed from every table</h2>
+<p>When a cleaning step removes an order, its id goes into <code>data/cleaned/removed_orders.csv</code>, with the reason and the notebook that decided it. Step 1 of the orders, order_items, order_payments and order_reviews notebooks drops every order on that list, so no table holds an order that another table removed. The list holds <strong>9 orders</strong>, 0.009% of all orders:</p>
+<table>
+<thead><tr><th class="num">Orders</th><th>Reason</th><th>Decided in</th></tr></thead>
+<tbody>
+<tr><td class="num">2</td><td>The only orders of a seller whose zip prefix (Santa Rita do Sapucaí, MG) contradicts its city and state (São Paulo, SP). The data cannot tell which is true.</td><td>sellers, Step 4</td></tr>
+<tr><td class="num">6</td><td>Status <code>canceled</code>, but with a delivery date. For 4 of them the customer wrote that the order never arrived, so the date is false.</td><td>orders, Step 4</td></tr>
+<tr><td class="num">1</td><td>The only order in the raw data with no payment at all (delivered, 3 items, a 1-star review).</td><td>order_payments, Step 7</td></tr>
+</tbody>
+</table>
+<p class="small">The customers of these 9 orders are still in <code>customers.csv</code>. That was a deliberate choice; they simply have no order after the join.</p>
+
+<h2 id="assumptions">3. Assumptions to explain in the report</h2>
+<p>These decisions rest on an assumption, not on proof. They should be stated in the final report.</p>
+<table>
+<thead><tr><th>Decision</th><th>Assumption, and the evidence for it</th></tr></thead>
+<tbody>
+<tr><td><strong>Target:</strong> negative = 1–2 stars, positive = 3–5 stars</td><td>A choice that follows the business case. 14.7% of reviews are negative. Counting 3 stars as negative would make it 22.9%.</td></tr>
+<tr><td><strong>One review per order:</strong> the latest counts</td><td>The latest review is the customer's final word, and it stays a whole 1–5 score. Averaging was rejected because 34 orders average exactly 2.5, right on the line. The choice only matters for 96 orders (0.1%) whose reviews disagree.</td></tr>
+<tr><td><strong>Shared review ids</strong> kept</td><td>789 review ids belong to several orders (1,603 orders). Always the same customer and the same score, so we assume one review written for orders bought together (a bulk purchase) <span class="tag">med</span>.</td></tr>
+<tr><td><strong>Freight 0</strong> kept</td><td>Assumed free shipping <span class="tag">med</span>: the 383 items are concentrated in 9 sellers and 10 products, and 370 were bought in April and May 2018, which looks like a promotion.</td></tr>
+<tr><td><strong>Paid more than price + freight</strong> flagged, not changed</td><td>94% of the orders that paid more were paid in installments. The likely cause is interest <span class="tag guess">guess</span>.</td></tr>
+<tr><td><strong>Points outside Brazil</strong> dropped</td><td>Wrong coordinates, not foreign buyers: each carries a Brazilian prefix, city and state. The likely cause is a town name matched to a place abroad <span class="tag">med</span>.</td></tr>
+</tbody>
+</table>
+
+<h2 id="customers">4. customers</h2>
+<p class="small"><code>notebooks/data_cleaning/customers.ipynb</code> → <code>data/cleaned/customers.csv</code> (99,441 rows)</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 1, zip prefix as text.</strong> Read as a number, <code>09790</code> became <code>9790</code> and would no longer match the other tables. 23,995 prefixes start with 0.</li>
+  <li><span class="changed">Changed</span> <strong>Step 2, city spelling variants.</strong> Spellings that are the same after removing accents and punctuation, <em>in the same state</em>, are one real city and get one spelling: the one with the apostrophe (<code>santa barbara d'oeste</code>), otherwise the most common one (<code>mogi mirim</code>, 76 against 2). The same name in different states stays separate. 11 rows changed; 4,119 → 4,113 city names.</li>
+</ul>
+
+<h2 id="sellers">5. sellers</h2>
+<p class="small"><code>notebooks/data_cleaning/sellers.ipynb</code> → <code>data/cleaned/sellers.csv</code> (3,094 rows)</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 1, zip prefix as text,</strong> as for customers.</li>
+  <li><span class="changed">Changed</span> <strong>Step 3, 34 seller states corrected</strong> to the state of the customers with the same zip prefix. For these sellers the prefix, the city and the customers agree; only the seller's state disagreed.</li>
+  <li><span class="changed">Changed</span> <strong>Step 4, 1 seller removed</strong> (prefix <code>37540</code>), with its 2 orders (see section 2).</li>
+  <li><span class="open">Open</span> <strong>City names</strong> (variants, typos, state added) are left as they are on purpose. Location is covered by the state and the zip prefix. Revisit if the city becomes a feature.</li>
+</ul>
+
+<h2 id="geolocation">6. geolocation</h2>
+<p class="small"><code>notebooks/data_cleaning/geolocation.ipynb</code> → <code>geolocation.csv</code> (720,309 points) and <code>geolocation_prefix.csv</code> (19,011 prefixes)</p>
+<p>The purpose of this table is <strong>one location per zip prefix</strong>, so customers and sellers can get coordinates and a distance can be computed.</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 1, zip prefix as text,</strong> so it matches customers and sellers.</li>
+  <li><span class="changed">Changed</span> <strong>Step 3, city spelling: the official Portuguese name.</strong> The reference is the official list of municipalities (5,571) and districts (10,751) from IBGE, downloaded once (see <code>reports/external_sources.html</code>). A first attempt without a reference made mistakes (<code>juiz de fora</code> became the typo <code>juíz de fora</code>), so the official names are used.
+    <ul>
+      <li>11 rows with a broken name fixed, using the other points in the same prefix; 14 rows with apostrophe and space fixes.</li>
+      <li>A name gets the official spelling (lower case) when it matches a municipality, or else exactly one district, in the same state: 396,585 rows, 2,658 spellings.</li>
+      <li>Of the 204 names without a match: 29 close suggestions (score ≥ 0.95) accepted automatically, and 46 accepted after a review by hand, using the distance to the suggested place as evidence. The rest are mostly neighbourhoods or old names and stay unchanged.</li>
+      <li>City names: 8,011 → 5,886.</li>
+    </ul>
+  </li>
+  <li><span class="changed">Changed</span> <strong>Step 4, exact duplicates dropped:</strong> 1,000,163 → 720,336 rows (27.98%). A repeated row adds nothing; no prefix and no distinct point is lost.</li>
+  <li><span class="changed">Changed</span> <strong>Step 5, one location per prefix: the median</strong> latitude and longitude. The median ignores a few wrong points; the mean does not (in prefix <code>28155</code>, two wrong points move the mean 1,482 km into the Atlantic).</li>
+  <li><span class="changed">Changed</span> <strong>Step 6, 27 points outside Brazil dropped</strong> (the 6 points on Fernando de Noronha are kept). 4 prefixes had only such points and now have no location; they are used by 1 customer and no seller.</li>
+  <li><span class="kept">Kept</span> <strong>Points far from the rest of their prefix.</strong> With the median they hardly matter: no prefix would move more than 100 km.</li>
+  <li><span class="kept">Kept</span> <strong>All prefixes,</strong> also those no customer or seller uses.</li>
+</ul>
+
+<h2 id="orders">7. orders</h2>
+<p class="small"><code>notebooks/data_cleaning/orders.ipynb</code> → <code>data/cleaned/orders.csv</code> (99,432 rows)</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 1, removed orders dropped</strong> (9, see section 2).</li>
+  <li><span class="changed">Changed</span> <strong>Step 3, the five date columns converted to dates,</strong> with a strict format. Every value parses; the code stops if one ever fails.</li>
+  <li><span class="changed">Changed</span> <strong>Step 4, 6 canceled orders with a delivery date removed</strong> (see section 2). The 8 delivered orders without a delivery date are <span class="kept">kept</span>: their reviews confirm delivery, only the date is missing.</li>
+  <li><span class="changed">Changed</span> <strong>Step 5, flag <code>dates_unreliable</code></strong> for 1,382 orders (1.39%): handed to the carrier before approval (1,359), or delivered before the carrier had it (23). The dates are kept, because we cannot tell which one is wrong; an analysis can leave these orders out with one filter.</li>
+  <li><span class="kept">Kept</span> <strong>2,957 orders that were never delivered.</strong> Their status stays, so the modelling step can include or exclude them (the business case warns that they inflate model scores).</li>
+  <li><span class="kept">Kept</span> <strong>24 orders in almost-empty months</strong> (2016-09, 2016-11, 2016-12, 2018-09, 2018-10), and <strong>very long deliveries</strong> (up to 210 days).</li>
+  <li><span class="kept">Kept</span> <strong>Missing dates</strong> stay empty: they belong to orders that did not reach that stage.</li>
+</ul>
+
+<h2 id="order_items">8. order_items</h2>
+<p class="small"><code>notebooks/data_cleaning/order_items.ipynb</code> → <code>data/cleaned/order_items.csv</code> (112,637 rows, one per unit sold)</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 1, items of removed orders dropped</strong> (13 rows).</li>
+  <li><span class="changed">Changed</span> <strong>Step 3, <code>shipping_limit_date</code> converted to a date.</strong></li>
+  <li><span class="kept">Kept</span> <strong>383 items with freight 0,</strong> assumed free shipping (section 3).</li>
+  <li><span class="kept">Kept</span> <strong>235 items with a shipping limit 30 to 57 days after purchase, and very expensive items</strong> (up to 6,735): real orders.</li>
+  <li><span class="open">Kept for now</span> <strong>4 items (3 orders) with a shipping limit in 2020,</strong> about 1,000 days after purchase. Clearly wrong, cause unknown. Revisit if the shipping limit is used.</li>
+</ul>
+
+<h2 id="order_payments">9. order_payments</h2>
+<p class="small"><code>notebooks/data_cleaning/order_payments.ipynb</code> → <code>data/cleaned/order_payments.csv</code> (103,869 rows, 99,429 orders)</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 1, payments of removed orders dropped</strong> (8 rows).</li>
+  <li><span class="changed">Changed</span> <strong>Step 3, 3 payments of type <code>not_defined</code> dropped.</strong> All worth 0, all on canceled orders, each the only payment of its order. Those 3 orders now have no payment row.</li>
+  <li><span class="changed">Changed</span> <strong>Step 4, 6 voucher payments worth 0 dropped.</strong> Their 5 orders keep their other payments, so no total changes.</li>
+  <li><span class="changed">Changed</span> <strong>Step 5, payments renumbered 1 … n</strong> per order (81 orders: 80 that did not start at 1, plus 1 gap left by Step 4). The number carries no amount.</li>
+  <li><span class="changed">Changed</span> <strong>Step 6, flag <code>payment_mismatch</code></strong> for 303 orders where the amount paid differs from price + freight by more than 0.01 (264 paid more, 39 less). Orders without items cannot be compared and get False.</li>
+  <li><span class="changed">Changed</span> <strong>Step 7, the order without any payment removed everywhere</strong> (section 2).</li>
+  <li><span class="kept">Kept</span> <strong>2 credit card payments with 0 installments.</strong></li>
+</ul>
+
+<h2 id="order_reviews">10. order_reviews</h2>
+<p class="small"><code>notebooks/data_cleaning/order_reviews.ipynb</code> → <code>data/cleaned/order_reviews.csv</code> (98,664 rows, one per order)</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 1, reviews of removed orders dropped</strong> (9 rows).</li>
+  <li><span class="changed">Changed</span> <strong>Step 3, both date columns converted to dates.</strong></li>
+  <li><span class="changed">Changed</span> <strong>Step 4, comment title and message dropped.</strong> They are written together with the score, so as features they would give away the answer. They are also mostly empty (88.3% and 58.7%). The raw file still has them.</li>
+  <li><span class="changed">Changed</span> <strong>Step 5, one review per order: the latest</strong> (latest creation date, then latest answer time). This removed 551 reviews from 547 orders. How the rules compare, in orders labelled negative: latest 99 · first 79 · worst 137 · best 41 · average 53 or 87, depending on the 2.5 tie rule.</li>
+  <li><span class="kept">Kept</span> <strong>The score as 1–5.</strong> The positive/negative label is made when the target is built (negative = 1–2 stars).</li>
+  <li><span class="kept">Kept</span> <strong>Shared review ids</strong> (section 3), and <strong>64 reviews created before the purchase date.</strong></li>
+</ul>
+<div class="box"><p><strong>For the model later:</strong> reviews written before the delivery date (5,125, 5.3% of delivered orders) are 71.1% negative, against 9.5% for the rest. They probably come from late deliveries <span class="tag guess">guess</span>, which supports days late as a key feature.</p></div>
+
+<h2 id="products">11. products</h2>
+<p class="small"><code>notebooks/data_cleaning/products.ipynb</code> → <code>data/cleaned/products.csv</code> (32,951 rows, 72 categories including <code>unknown</code>)</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 2, misspelled column names fixed</strong> (<code>lenght</code> → <code>length</code>).</li>
+  <li><span class="changed">Changed</span> <strong>Step 3, 610 products without a category labelled <code>unknown</code>.</strong> They sell 1.42% of items, so they stay as their own group. Their name length, description length and photo count are numbers and stay empty.</li>
+  <li><span class="changed">Changed</span> <strong>Step 4, 4 products with weight 0 set to empty</strong> (a product cannot weigh 0 g). With the 2 that had no weight, 6 products have no weight.</li>
+  <li><span class="changed">Changed</span> <strong>Step 5, two duplicate categories merged:</strong> <code>casa_conforto_2</code> into <code>casa_conforto</code> (now 116 products) and <code>eletrodomesticos_2</code> into <code>eletrodomesticos</code> (now 460).</li>
+  <li><span class="kept">Kept</span> <strong>2 products without weight or dimensions</strong> (left empty), and <strong>2 products no longer sold</strong> (they were only in removed orders).</li>
+</ul>
+
+<h2 id="translation">12. product category translation</h2>
+<p class="small"><code>notebooks/data_cleaning/product_category_name_translation.ipynb</code> → <code>data/cleaned/product_category_name_translation.csv</code> (72 rows)</p>
+<ul>
+  <li><span class="changed">Changed</span> <strong>Step 2, 2 missing translations added:</strong> <code>portateis_cozinha_e_preparadores_de_alimentos</code> → <code>portable_kitchen_food_processors</code>, and <code>pc_gamer</code> → <code>pc_gamer</code>.</li>
+  <li><span class="changed">Changed</span> <strong>Step 3, 4 typos fixed:</strong> <code>home_confort</code>, <code>costruction_tools_tools</code>, <code>costruction_tools_garden</code>, <code>fashio_female_clothing</code>.</li>
+  <li><span class="changed">Changed</span> <strong>Step 4, the 2 <code>_2</code> rows removed</strong> (merged, as in products).</li>
+  <li><span class="changed">Changed</span> <strong>Step 5, <code>unknown</code> → <code>unknown</code> added,</strong> so the products without a category keep an English name after the join.</li>
+</ul>
+<p class="small">Check: every category in products now has exactly one translation, and every translation is used.</p>
+
+<h2 id="open">13. Still open</h2>
+<table>
+<thead><tr><th>Item</th><th>Where</th><th>When it matters</th></tr></thead>
+<tbody>
+<tr><td>775 orders with a payment but no items (603 <code>unavailable</code>, 164 <code>canceled</code>); they have no item-based features</td><td>orders, order_items, order_payments</td><td>The join</td></tr>
+<tr><td>3 canceled orders without a payment row (after payments Step 3)</td><td>order_payments</td><td>The join, if payment features are used</td></tr>
+<tr><td>8 zip prefixes with points in two states</td><td>geolocation</td><td>If the state is taken from geolocation</td></tr>
+<tr><td>Seller city names not cleaned</td><td>sellers</td><td>If the seller city becomes a feature</td></tr>
+<tr><td>4 items with a shipping limit in 2020</td><td>order_items</td><td>If the shipping limit is used</td></tr>
+<tr><td>Kaggle URL and licence of the dataset, IBGE terms of use, to confirm before citing</td><td><code>reports/external_sources.html</code></td><td>The final report</td></tr>
+</tbody>
+</table>
+
+<h2 id="using">14. Using the cleaned files</h2>
+<p>A CSV file does not store column types. Read the files like this, or zip prefixes lose their leading zeros and dates come back as text:</p>
+<table>
+<thead><tr><th>File</th><th>Pass to <code>pd.read_csv</code></th></tr></thead>
+<tbody>
+<tr><td>customers.csv</td><td><code>dtype={'customer_zip_code_prefix': str}</code></td></tr>
+<tr><td>sellers.csv</td><td><code>dtype={'seller_zip_code_prefix': str}</code></td></tr>
+<tr><td>geolocation.csv, geolocation_prefix.csv</td><td><code>dtype={'geolocation_zip_code_prefix': str}</code></td></tr>
+<tr><td>orders.csv</td><td><code>parse_dates=</code> the five date columns (see the notebook's Result)</td></tr>
+<tr><td>order_items.csv</td><td><code>parse_dates=['shipping_limit_date']</code></td></tr>
+<tr><td>order_reviews.csv</td><td><code>parse_dates=['review_creation_date', 'review_answer_timestamp']</code></td></tr>
+</tbody>
+</table>
+<h3>Rerunning the notebooks</h3>
+<p><code>removed_orders.csv</code> already holds all 9 orders, so the notebooks can be rerun in any order with the same result. Two dependencies to know:</p>
+<ul>
+  <li><strong>Translation before products:</strong> the products notebook checks its categories against the cleaned translation table.</li>
+  <li><strong>Starting from an empty <code>data/cleaned/</code>:</strong> run sellers, orders, order_items and order_payments first (they write the removal list and the tables order_payments compares with), then orders, order_items, order_reviews and order_payments again.</li>
+</ul>
+<p>The geolocation notebook also needs the IBGE files in <code>data/raw/ibge/</code>.</p>
+
+</main>
+</body>
+</html>

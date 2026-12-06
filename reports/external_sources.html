@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>External sources used in the project</title>
+<style>
+  :root { --fg:#1d2433; --muted:#5b6475; --line:#e3e6ec; --bg:#ffffff; --soft:#f6f7f9; --accent:#2f5fb3; --warn:#b4541a; color-scheme:light; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.7 "Nunito","Varela Round","Quicksand",ui-rounded,"SF Pro Rounded","Ubuntu","Noto Sans",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:900px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:1.9rem; line-height:1.25; margin:0 0 8px; }
+  h2 { font-size:1.3rem; margin:44px 0 12px; padding-top:12px; border-top:1px solid var(--line); }
+  h3 { font-size:1.05rem; margin:28px 0 8px; }
+  p, li { max-width:75ch; }
+  .meta { color:var(--muted); font-size:.92rem; margin-bottom:28px; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 8px; font-size:.93rem; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; background:var(--soft); width:22%; }
+  thead th { width:auto; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; font-size:.75rem; font-weight:600; padding:0 6px; border-radius:3px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .tag.high { color:var(--accent); border-color:var(--accent); }
+  .tag.guess { color:var(--warn); border-color:var(--warn); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:var(--soft); padding:1px 5px; border-radius:3px; word-break:break-all; }
+  .cite { background:var(--soft); padding:10px 14px; border-radius:4px; font-size:.92rem; }
+  .small { color:var(--muted); font-size:.88rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>External sources used in the project</h1>
+<div class="meta">Brazilian e-commerce (Olist) group project · a living list, started 6 December 2026 · for the references section of the final report</div>
+
+<p>This page lists every source from outside the project: data we were given or downloaded, and the software used to process it. <strong>Whenever a new source is used, add it here</strong>, with the date, where it is stored and which notebook uses it.</p>
+
+<p class="small">Confidence tags:
+<span class="tag high">high</span> checked, for example the file is in the repository or the value was read from it ·
+<span class="tag">med</span> likely, still to confirm ·
+<span class="tag guess">guess</span> not known.</p>
+
+<h2>Overview</h2>
+<table>
+<thead><tr><th>#</th><th>Source</th><th>Type</th><th>Stored in the repository</th><th>Used in</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Brazilian E-Commerce Public Dataset by Olist</td><td>Main dataset (9 CSV files)</td><td><code>data/raw/*.csv</code></td><td>All notebooks and reports</td></tr>
+<tr><td>2</td><td>IBGE, list of municipalities</td><td>Reference data (JSON)</td><td><code>data/raw/ibge/municipios.json</code></td><td><code>notebooks/data_cleaning/geolocation.ipynb</code>, Step 3c</td></tr>
+<tr><td>3</td><td>IBGE, list of districts</td><td>Reference data (JSON)</td><td><code>data/raw/ibge/distritos.json</code></td><td><code>notebooks/data_cleaning/geolocation.ipynb</code>, Step 3c</td></tr>
+<tr><td>4</td><td>Python and open-source libraries</td><td>Software</td><td><code>requirements.txt</code>, <code>.venv</code></td><td>All notebooks and scripts</td></tr>
+</tbody>
+</table>
+
+<h2>1. Brazilian E-Commerce Public Dataset by Olist</h2>
+<table>
+<tr><th>What</th><td>About 99,441 orders (2016 to 2018) from the Brazilian marketplace Olist, in 9 related tables: orders, order items, payments, reviews, customers, sellers, products, geolocation, and a translation of the category names. <span class="tag high">high</span></td></tr>
+<tr><th>How we got it</th><td>Provided through the course's dataset folder, as <code>F - Brazilian eCommerce / OLIST</code>. <span class="tag high">high</span></td></tr>
+<tr><th>Original public source</th><td>Published by Olist on Kaggle: <code>https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce</code> <span class="tag">med</span>. The file names and table structure match this dataset, but we did not download it from there. To confirm: is the course copy identical to the Kaggle version?</td></tr>
+<tr><th>License</th><td>CC BY-NC-SA 4.0, as stated on the Kaggle page <span class="tag">med</span>. To confirm on the page before citing.</td></tr>
+<tr><th>Files</th><td>
+<table>
+<thead><tr><th>File</th><th class="num">Bytes</th></tr></thead>
+<tbody>
+<tr><td><code>olist_customers_dataset.csv</code></td><td class="num">9,033,957</td></tr>
+<tr><td><code>olist_geolocation_dataset.csv</code></td><td class="num">61,273,883</td></tr>
+<tr><td><code>olist_order_items_dataset.csv</code></td><td class="num">15,438,671</td></tr>
+<tr><td><code>olist_order_payments_dataset.csv</code></td><td class="num">5,777,138</td></tr>
+<tr><td><code>olist_order_reviews_dataset.csv</code></td><td class="num">14,451,670</td></tr>
+<tr><td><code>olist_orders_dataset.csv</code></td><td class="num">17,654,914</td></tr>
+<tr><td><code>olist_products_dataset.csv</code></td><td class="num">2,379,446</td></tr>
+<tr><td><code>olist_sellers_dataset.csv</code></td><td class="num">174,703</td></tr>
+<tr><td><code>product_category_name_translation.csv</code></td><td class="num">2,613</td></tr>
+</tbody>
+</table>
+<span class="small">The file dates in <code>data/raw</code> are 2021-10-01 <span class="tag high">high</span>. The raw files are never changed; cleaned versions go to <code>data/cleaned/</code>.</span>
+</td></tr>
+<tr><th>Suggested citation</th><td><div class="cite">Olist. (n.d.). <em>Brazilian E-Commerce Public Dataset by Olist</em> [Data set]. Kaggle. https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce</div><span class="small">Adjust to the citation style the course requires. Confirm the URL and add the year from the Kaggle page.</span></td></tr>
+</table>
+
+<h2>2 and 3. IBGE official place names (municipalities and districts)</h2>
+<table>
+<tr><th>What</th><td>The official names of all Brazilian <strong>municipalities</strong> (5,571) and <strong>districts</strong> (10,751), each with its state, from the Brazilian Institute of Geography and Statistics (IBGE). <span class="tag high">high</span></td></tr>
+<tr><th>Why we use it</th><td>As the reference for the correct Portuguese spelling of city names in the geolocation table. The dataset spells one city in many ways (<code>sao paulo</code>, <code>são paulo</code>, <code>sãopaulo</code>), and a rule without a reference made mistakes: it changed <code>juiz de fora</code> into the typo <code>juíz de fora</code>. <span class="tag high">high</span></td></tr>
+<tr><th>Retrieved</th><td>6 December 2026, from IBGE's public API, with no account or key needed. The files are stored unchanged. <span class="tag high">high</span></td></tr>
+<tr><th>URLs</th><td>
+Municipalities: <code>https://servicodados.ibge.gov.br/api/v1/localidades/municipios</code><br>
+Districts: <code>https://servicodados.ibge.gov.br/api/v1/localidades/distritos</code> <span class="tag high">high</span><br>
+<span class="small">API documentation: <code>https://servicodados.ibge.gov.br/api/docs/localidades</code> <span class="tag">med</span></span>
+</td></tr>
+<tr><th>Files and checksums (SHA-256)</th><td>
+<code>data/raw/ibge/municipios.json</code> (2,470,039 bytes)<br><code>cf005d0277172793bc3c3409a926aeae307dff6a3468d75c7edf8ffb7b49cf7a</code><br><br>
+<code>data/raw/ibge/distritos.json</code> (5,322,107 bytes)<br><code>51c3ef6c8b1478cb16ade673b0913fe55229c22bd961f29b7a1d122b1205fc83</code><br>
+<span class="small">The checksums prove that the files have not changed since the download. <code>data/raw/ibge/SOURCE.md</code> holds the same information next to the files.</span>
+</td></tr>
+<tr><th>How it is used</th><td>A city name gets the official spelling (in lower case) when it matches a municipality or district <strong>in the same state</strong>, after removing accents, punctuation, spaces and capitals. In the geolocation table, 99.52% of rows matched a municipality and 0.26% a district. 0.22% had no match and were left unchanged. <span class="tag high">high</span></td></tr>
+<tr><th>Terms of use</th><td>Public data published by a Brazilian government institute <span class="tag">med</span>. To confirm IBGE's terms before citing.</td></tr>
+<tr><th>Suggested citation</th><td><div class="cite">Instituto Brasileiro de Geografia e Estatística (IBGE). (2026). <em>API de localidades: municípios e distritos</em> [Data set]. Retrieved December 6, 2026, from https://servicodados.ibge.gov.br/api/v1/localidades/</div><span class="small">Adjust to the citation style the course requires.</span></td></tr>
+</table>
+
+<h2>4. Software</h2>
+<p>The versions installed in the project's <code>.venv</code> on 6 December 2026 <span class="tag high">high</span>:</p>
+<table>
+<thead><tr><th>Software</th><th>Version</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td>3.14.4</td><td>Language. Its standard library provides <code>unicodedata</code> (removing accents), <code>re</code> and <code>difflib</code> (suggesting the closest official name)</td></tr>
+<tr><td>pandas</td><td>3.1.1</td><td>Loading, cleaning and joining the tables</td></tr>
+<tr><td>NumPy</td><td>2.5.5</td><td>Calculations, such as the haversine distance in km</td></tr>
+<tr><td>Matplotlib</td><td>3.11.2</td><td>Charts, such as the geolocation map</td></tr>
+<tr><td>seaborn</td><td>0.13.2</td><td>Charts (imported in <code>main.ipynb</code>)</td></tr>
+<tr><td>Jupyter (ipykernel, jupyter_client)</td><td>7.4.0 · 8.10.0</td><td>Running the notebooks</td></tr>
+</tbody>
+</table>
+<p class="small">scikit-learn is listed in <code>requirements.txt</code> but is not installed in <code>.venv</code> yet. Add its version here once the models are built.</p>
+
+<h2>Change log</h2>
+<table>
+<thead><tr><th>Date</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>2026-12-06</td><td>Page created: Olist dataset, IBGE municipalities and districts, software.</td></tr>
+</tbody>
+</table>
+
+</main>
+</body>
+</html>
