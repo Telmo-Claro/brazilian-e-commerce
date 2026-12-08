@@ -1,0 +1,74 @@
+# Milestone 1: task list
+
+Living document. Edit freely: tick boxes, add, remove or reorder tasks. Every decision is the data engineer's; a decision is filled in only after it is made.
+
+**Goal of Milestone 1** (course clarification):
+1. Prepare the data: cleaning, integration, enrichment and wrangling.
+2. Understand the features: which matter for the target, validated with correlation analysis and statistical tests. Readiness is shown through a data story.
+
+**Target:** a review is negative with 1–2 stars and positive with 3–5 stars (decided in `notebooks/data_cleaning/order_reviews.ipynb`).
+
+**Out of scope for now:** choosing or building a model. The model can change once the data, the plots and the correlations are understood.
+
+---
+
+## Phase 0: Cleaning (done)
+- [x] Clean all nine raw tables, one notebook each, saved to `data/cleaned/`.
+- [x] Report every change: `reports/data_cleaning.html`.
+
+## Phase 1: Integration, building the joined tables
+- [ ] 1.1 A build script that reads `data/cleaned/` and writes the joined tables (structure: decision D1).
+- [ ] 1.2 Self-checks in the script: one row per order, totals equal to the cleaned tables, no orders lost, the negative rate unchanged. Stop if a check fails.
+- [ ] 1.3 List what is missing after the join: orders without a review (768), without items (775), without a location. Treatment: decision D2.
+- [ ] 1.4 Update `reports/join_options.html`. It is out of date: it builds from `data/raw` and keeps `data/processed/` out of git.
+
+## Phase 2: Enrichment, calculating the features
+- [ ] 2.1 Calculate the candidate features from the business case feature list, for example days late, delivery days, promised days, customer–seller distance, number of items, sellers and products, freight ratio, seller handover time, payment type and installments, category in English, weight and volume, and the seller's earlier bad-review rate. The final list: decision D3.
+- [ ] 2.2 Add the target column `is_negative`.
+- [ ] 2.3 Record for every feature when it is known: at purchase, at handover or at delivery.
+
+## Phase 3: EDA on the joined data
+- [ ] 3.1 Each feature on its own: distribution, missing values, extreme values.
+- [ ] 3.2 Each feature against the target: the negative rate per band of values or per category.
+- [ ] 3.3 Mixed-up effects: compare within groups, for example multi-seller orders within on-time orders and within late orders.
+- [ ] 3.4 Over time: orders and the negative rate per month.
+- [ ] 3.5 Note anything missing from the data that the story or the features would need.
+
+## Phase 4: Feature validation, correlation and statistical tests
+- [ ] 4.1 Each feature against the target, with the test that fits its type (methods: decision D4):
+
+  | Feature type | Correlation with the target | Test | Effect size |
+  |---|---|---|---|
+  | Number (days late, distance) | Point-biserial, Spearman | Mann-Whitney U | Rank-biserial |
+  | Category (payment type, state) | – | Chi-square | Cramér's V |
+  | Yes/no (late, multi-seller) | Phi | Chi-square | Difference in negative rate, with a confidence interval |
+
+- [ ] 4.2 Features against each other: a Spearman correlation heatmap, to find features that measure the same thing.
+- [ ] 4.3 Report effect sizes, not only p-values (with about 96,000 orders almost everything is "significant"). Correct for multiple tests.
+- [ ] 4.4 Optional: mutual information, to catch relationships that are not a straight line.
+- [ ] 4.5 A feature table that ranks the features by evidence, in `reports/`.
+
+## Phase 5: The data story
+- [ ] 5.1 Pick a storyline (decision D5).
+- [ ] 5.2 Five to seven charts that carry the story, ending with which features matter.
+- [ ] 5.3 State the limits: 57% of negative reviews come from orders delivered on time, probably because of the product, which the features cannot see.
+
+---
+
+## Decisions (open until the data engineer decides)
+
+| # | Question | Options | Decision |
+|---|---|---|---|
+| D1 | Which joined tables? | Order table only · order table and item table · other | open |
+| D2 | Undelivered orders (2,957) and orders without items or a review | Include · leave out · report separately | open |
+| D3 | Orders with several products: whose product details count? | Most expensive item · summed · other | open |
+| D4 | Test methods and multiple-test correction | As in the table in 4.1 · other | open |
+| D5 | Storyline | The journey of one order · a year at Olist · one seller's point of view · other | open |
+| D6 | File format of the joined tables | CSV · Parquet (needs pyarrow) | open |
+| D7 | Install `scipy` (statistical tests) and `scikit-learn` (mutual information) in `.venv` | Yes · no | **Yes**, installed 2026-12-07: scipy 1.18.1, scikit-learn 1.9.1 |
+| D8 | When is the prediction made? Decides which features may be used. Can wait until modelling | Before delivery · after delivery | open |
+
+## Deliverables (where things go, to confirm)
+- Build script: `scripts/build_tables.py`, writing to `data/processed/`.
+- Notebooks: EDA, feature validation and story under `notebooks/`.
+- Reports: the feature analysis as one HTML page in `reports/`.

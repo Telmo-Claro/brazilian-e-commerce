@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milestone 1: the plan</title>
+<style>
+  :root { --fg:#1f2533; --muted:#5d6577; --line:#e4e7ee; --bg:#fdfdfb; --soft:#f3f5f9; --accent:#2b5cb0; --warn:#b4541a; --ok:#2e7d4f; color-scheme:light; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:17px/1.7 "Nunito","Varela Round","Quicksand",ui-rounded,"SF Pro Rounded","Ubuntu","Noto Sans",system-ui,sans-serif;
+         -webkit-font-smoothing:antialiased; }
+  main { max-width:920px; margin:0 auto; padding:52px 26px 90px; }
+  h1 { font-size:2rem; line-height:1.25; margin:0 0 8px; }
+  h2 { font-size:1.4rem; margin:48px 0 12px; padding-top:16px; border-top:1px solid var(--line); }
+  p, li { max-width:72ch; }
+  li { margin:5px 0; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:30px; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 10px; font-size:.95rem; }
+  th, td { text-align:left; padding:9px 11px; border-bottom:1px solid var(--line); vertical-align:top; }
+  thead th { background:var(--soft); font-weight:700; }
+  code { font-family:"Ubuntu Mono",ui-monospace,Consolas,monospace; font-size:.92em; background:var(--soft); padding:1px 6px; border-radius:6px; }
+  .box { background:var(--soft); border-radius:12px; padding:16px 20px; margin:16px 0; }
+  .box p { margin:6px 0; }
+  ul.tasks { list-style:none; padding-left:0; }
+  ul.tasks li { padding-left:30px; position:relative; }
+  ul.tasks li::before { content:""; position:absolute; left:2px; top:.42em; width:15px; height:15px; border:2px solid var(--muted); border-radius:5px; }
+  ul.tasks li.done::before { background:var(--ok); border-color:var(--ok); }
+  .phase-status { font-size:.8rem; font-weight:700; padding:1px 9px; border-radius:10px; margin-left:8px; vertical-align:middle; }
+  .done-tag { color:var(--ok); border:1px solid var(--ok); }
+  .todo-tag { color:var(--muted); border:1px solid var(--line); }
+  .open { color:var(--warn); font-weight:700; }
+  .small { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Milestone 1: the plan</h1>
+<div class="meta">Brazilian e-commerce (Olist) group project · 7 December 2026 · the working copy of this list is <code>.claude/milestone1.md</code></div>
+
+<div class="box">
+<p><strong>What Milestone 1 asks for</strong> (course clarification):</p>
+<p>1. <strong>Prepare the data:</strong> cleaning, integration, enrichment and wrangling.</p>
+<p>2. <strong>Understand the features:</strong> which ones matter for our target, checked with correlation analysis and statistical tests. We show that the data is ready by telling a <strong>data story</strong>.</p>
+</div>
+
+<p><strong>Our target:</strong> predict whether a review is negative (1–2 stars) or positive (3–5 stars).</p>
+<p><strong>Not now:</strong> choosing or building a model. Which model fits can change once we understand the data, the plots and the correlations.</p>
+<p><strong>How we work:</strong> every decision is made by the group, based on evidence from the data, and written down with the reason. Open decisions are listed at the bottom.</p>
+
+<h2>Phase 0: Cleaning <span class="phase-status done-tag">done</span></h2>
+<ul class="tasks">
+  <li class="done">Clean all nine raw tables, one notebook each, saved to <code>data/cleaned/</code>.</li>
+  <li class="done">Report every change and why: <code>reports/data_cleaning.html</code>.</li>
+</ul>
+
+<h2>Phase 1: Integration, joining the tables <span class="phase-status todo-tag">to do</span></h2>
+<ul class="tasks">
+  <li>A build script that reads <code>data/cleaned/</code> and writes the joined tables (which tables: decision D1).</li>
+  <li>Checks inside the script: one row per order, totals equal to the cleaned tables, no orders lost, the negative rate unchanged. It stops if a check fails.</li>
+  <li>List what is missing after the join: orders without a review (768), without items (775), without a location. How to treat them: decision D2.</li>
+  <li>Update <code>reports/join_options.html</code>, which is partly out of date.</li>
+</ul>
+
+<h2>Phase 2: Enrichment, calculating the features <span class="phase-status todo-tag">to do</span></h2>
+<ul class="tasks">
+  <li>Calculate the candidate features, for example: days late, delivery days, promised days, customer–seller distance, number of items, sellers and products, freight ratio, seller handover time, payment type and installments, category, weight and volume, and the seller's earlier bad-review rate. Final list: decision D3.</li>
+  <li>Add the target column <code>is_negative</code>.</li>
+  <li>Record for every feature when it is known: at purchase, at handover or at delivery.</li>
+</ul>
+
+<h2>Phase 3: Exploring the joined data (EDA) <span class="phase-status todo-tag">to do</span></h2>
+<ul class="tasks">
+  <li>Each feature on its own: how it is spread, missing values, extreme values.</li>
+  <li>Each feature against the target: the share of negative reviews per range of values or per category.</li>
+  <li>Effects that could be the same cause twice: for example, are orders from several sellers worse in themselves, or only because they arrive late? Compare within on-time orders and within late orders.</li>
+  <li>Over time: orders and the share of negative reviews per month.</li>
+  <li>Note anything the data is missing that the story or the features would need.</li>
+</ul>
+
+<h2>Phase 4: Checking the features with statistics <span class="phase-status todo-tag">to do</span></h2>
+<ul class="tasks">
+  <li>Test each feature against the target, with the method that fits its type (to confirm: decision D4):</li>
+</ul>
+<table>
+<thead><tr><th>Feature type</th><th>Correlation with the target</th><th>Test</th><th>How strong (effect size)</th></tr></thead>
+<tbody>
+<tr><td>A number (days late, distance)</td><td>Point-biserial, Spearman</td><td>Mann-Whitney U</td><td>Rank-biserial</td></tr>
+<tr><td>A category (payment type, state)</td><td>–</td><td>Chi-square</td><td>Cramér's V</td></tr>
+<tr><td>Yes/no (late, several sellers)</td><td>Phi</td><td>Chi-square</td><td>Difference in negative share, with a confidence interval</td></tr>
+</tbody>
+</table>
+<ul class="tasks">
+  <li>Features against each other: a correlation heatmap, to find features that measure the same thing.</li>
+  <li>Report how strong each effect is, not only the p-value: with about 96,000 orders almost every test is "significant". Correct for running many tests.</li>
+  <li>Optional: mutual information, which also catches relationships that are not a straight line.</li>
+  <li>A table that ranks the features by the evidence, as a page in <code>reports/</code>.</li>
+</ul>
+
+<h2>Phase 5: The data story <span class="phase-status todo-tag">to do</span></h2>
+<ul class="tasks">
+  <li>Pick a storyline (decision D5). Ideas: <em>the journey of one order</em> (follow one customer's order from purchase to review), <em>a year at Olist</em> (orders and bad reviews month by month), or <em>one seller's point of view</em>.</li>
+  <li>Five to seven charts that carry the story, ending with which features matter.</li>
+  <li>Be clear about the limits: 57% of negative reviews come from orders delivered on time, probably because of the product itself, which our features cannot see.</li>
+</ul>
+
+<h2>Open decisions</h2>
+<table>
+<thead><tr><th>#</th><th>Question</th><th>Options</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>D1</td><td>Which joined tables?</td><td>Order table only · order table and item table · other</td><td class="open">open</td></tr>
+<tr><td>D2</td><td>Undelivered orders (2,957), and orders without items or a review</td><td>Include · leave out · report separately</td><td class="open">open</td></tr>
+<tr><td>D3</td><td>Orders with several products: whose product details count?</td><td>Most expensive item · summed · other</td><td class="open">open</td></tr>
+<tr><td>D4</td><td>Test methods and correction for many tests</td><td>As in the Phase 4 table · other</td><td class="open">open</td></tr>
+<tr><td>D5</td><td>Storyline</td><td>Journey of one order · a year at Olist · one seller · other</td><td class="open">open</td></tr>
+<tr><td>D6</td><td>File format of the joined tables</td><td>CSV · Parquet</td><td class="open">open</td></tr>
+<tr><td>D7</td><td>Install the statistics libraries (<code>scipy</code>, <code>scikit-learn</code>)</td><td>Yes · no</td><td class="open">open</td></tr>
+<tr><td>D8</td><td>When is the prediction made? This decides which features may be used. Can wait until modelling.</td><td>Before delivery · after delivery</td><td class="open">open</td></tr>
+</tbody>
+</table>
+
+<h2>Where things go</h2>
+<ul>
+  <li>Build script: <code>scripts/build_tables.py</code>, writing to <code>data/processed/</code>.</li>
+  <li>Notebooks for the EDA, the feature checks and the story, under <code>notebooks/</code>.</li>
+  <li>The feature analysis as one page in <code>reports/</code>.</li>
+</ul>
+<p class="small">This page is a snapshot. The list that is kept up to date is <code>.claude/milestone1.md</code>.</p>
+
+</main>
+</body>
+</html>
