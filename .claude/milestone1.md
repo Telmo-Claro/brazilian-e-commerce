@@ -20,7 +20,7 @@ Living document. Edit freely: tick boxes, add, remove or reorder tasks. Every de
 - [x] 1.1 A build script that reads `data/cleaned/` and writes the joined tables (structure: decision D1). Done 2026-12-09: `scripts/build_tables.py` → `data/processed/order_table.csv` (99,432 × 42), `data/processed/item_table.csv` (112,637 × 25).
 - [x] 1.2 Self-checks in the script: one row per order, totals equal to the cleaned tables, no orders lost, the negative rate unchanged. Stop if a check fails. Done: 20 checks, all pass.
 - [ ] 1.3 List what is missing after the join: orders without a review (768), without items (775), without a location. Treatment: decision D2.
-- [ ] 1.4 Update `reports/join_options.html`. It is out of date: it builds from `data/raw` and keeps `data/processed/` out of git.
+- [x] 1.4 Update `reports/join_options.html`. Done 2026-12-09: status note, "What was built" (from `data/cleaned`) and the decisions with their outcome; the options analysis of 4 December (raw data) is kept as the evidence.
 
 ## Phase 2: Enrichment, calculating the features
 - [ ] 2.1 Calculate the candidate features from the business case feature list, for example days late, delivery days, promised days, customer–seller distance, number of items, sellers and products, freight ratio, seller handover time, payment type and installments, category in English, weight and volume, and the seller's earlier bad-review rate. The final list: decision D3.

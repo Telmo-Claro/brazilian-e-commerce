@@ -36,7 +36,12 @@
 <main>
 
 <h1>Joining the Olist tables: what are the options?</h1>
-<div class="meta">Olist Brazilian e-commerce dataset · 4 December 2026 · all figures computed read-only from <code>data/raw</code> with pandas · builds on <a href="olist_profile.html">the profile</a> and <a href="business_case_assessment.html">the business case assessment</a></div>
+<div class="meta">Olist Brazilian e-commerce dataset · 4 December 2026, updated 9 December 2026 · builds on <a href="olist_profile.html">the profile</a>, <a href="business_case_assessment.html">the business case assessment</a> and <a href="data_cleaning.html">the data cleaning report</a></div>
+
+<div class="verdict">
+<p><strong>Status, 9 December 2026: decided and built.</strong> Options B and C were chosen and are built by <code>scripts/build_tables.py</code> from the <strong>cleaned</strong> tables in <code>data/cleaned/</code>. See <a href="#built">What was built</a> and <a href="#decisions">Decisions</a>.</p>
+<p class="small">The options sections below are the analysis of 4 December. Their figures were computed from <code>data/raw</code>, before cleaning, and are kept unchanged as the evidence for the decision. The figures in <a href="#built">What was built</a> come from <code>data/cleaned</code> and the built tables.</p>
+</div>
 
 <p class="small">Confidence tags:
 <span class="tag high">high</span> checked against the data ·
@@ -44,7 +49,7 @@
 <span class="tag guess">guess</span> estimate.</p>
 
 <div class="verdict">
-<p><strong>Recommendation: build two tables with one script, not one big merge.</strong></p>
+<p><strong>Recommendation (4 December): build two tables with one script, not one big merge.</strong></p>
 <ol>
 <li><strong>An order table</strong> (one row per order, 99,441 rows) as the main table. Your target, a negative review, is per order, so the model and most of the exploration work here.</li>
 <li><strong>An item table</strong> (one row per item sold, 112,650 rows) for questions about products, categories and sellers.</li>
@@ -142,23 +147,70 @@
 </tbody>
 </table>
 
-<h2>How to build it (proposal)</h2>
+<h2 id="built">What was built (9 December 2026)</h2>
+<p><code>scripts/build_tables.py</code> reads <code>data/cleaned/</code> only and writes two CSV files to <code>data/processed/</code>. The main notebook runs it in section 3.2 and loads the result. All figures in this section <span class="tag high">high</span>.</p>
+<table>
+<thead><tr><th>File</th><th>One row is…</th><th class="num">Rows</th><th class="num">Columns</th></tr></thead>
+<tbody>
+<tr><td><code>order_table.csv</code></td><td>an order (option B, the main table)</td><td class="num">99,432</td><td class="num">42</td></tr>
+<tr><td><code>item_table.csv</code></td><td>an item sold (option C)</td><td class="num">112,637</td><td class="num">25</td></tr>
+</tbody>
+</table>
+<p class="small">99,432 orders instead of 99,441: cleaning removed 9 orders from every table (see the <a href="data_cleaning.html">data cleaning report</a>).</p>
+
+<h3>The order table</h3>
 <ul>
-<li><strong>One script</strong>, <code>scripts/build_tables.py</code>, reads <code>data/raw</code> and writes <code>data/processed/orders.csv</code> and <code>data/processed/items.csv</code>. The notebook then loads 2 files instead of 9, and the join logic lives in one place the whole group shares.</li>
-<li>The script <strong>checks itself</strong>: one row per order, totals equal to the raw tables, no orders lost. If a check fails, it stops.</li>
-<li><code>data/processed/</code> is regenerated, never edited by hand, and stays out of git (see the open <code>.gitignore</code> question).</li>
-<li>Nothing is dropped or imputed in this step. Undelivered orders and orders without a review stay in, with flags, and the filtering happens in the analysis where it can be seen.</li>
+<li>The order with its dates and the <code>dates_unreliable</code> flag; the customer with state and location (the median point of its zip prefix, from <code>geolocation_prefix.csv</code>).</li>
+<li>From the items, counted and summed only: <code>n_items</code>, <code>n_products</code>, <code>n_sellers</code>, <code>total_price</code>, <code>total_freight</code>.</li>
+<li>One product per order (decision D3, below): <code>product_id</code>, its English category, name and description length, photos, weight and size.</li>
+<li>From the payments, counted and summed only: <code>n_payments</code>, <code>total_paid</code>, <code>payment_mismatch</code>.</li>
+<li>The one review per order kept by the cleaning: <code>review_id</code>, <code>review_score</code> (1–5) and its dates.</li>
+<li>Flags: <code>is_delivered</code>, <code>has_items</code>, <code>has_payment</code>, <code>has_review</code>, <code>has_customer_location</code>.</li>
 </ul>
 
-<h2>Decisions for you</h2>
+<h3>The item table</h3>
+<p>Each item with its product, English category, seller and the seller's location, plus the order's status, purchase date and review score. The review repeats on every item of an order: count orders, not rows, for rates. Flag: <code>has_seller_location</code>.</p>
+
+<h3>Self-checks</h3>
+<p>The script runs 20 checks before writing anything and stops if one fails. All pass:</p>
+<ul>
+<li>One row per order (99,432), <code>order_id</code> unique, no order lost or added.</li>
+<li>Totals equal to the cleaned tables: price 13,586,765.55, freight 2,251,698.03, paid 16,003,925.92; all 112,637 items counted; all 98,664 reviews attached.</li>
+<li>Negative rate (1–2 stars) unchanged: 14.6862%.</li>
+<li>One chosen product for every order with items, always one of the order's own products; single-product orders (95,422) keep their only product.</li>
+<li>Item table: one row per item, every item with its product, English category and seller, total price unchanged.</li>
+<li>After writing, each file is read back: same shape, every date column comes back as a date with no values lost.</li>
+</ul>
+
+<h3>Orders with something missing</h3>
+<p>Nothing is dropped in the tables (decision D2); the flags show what is missing:</p>
 <table>
-<thead><tr><th>#</th><th>Question</th><th>My suggestion</th></tr></thead>
+<thead><tr><th>Flag is False</th><th class="num">Count</th></tr></thead>
 <tbody>
-<tr><td>1</td><td>Which tables: B only, or B and C?</td><td>B and C: they come from one script and C costs little extra.</td></tr>
-<tr><td>2</td><td>Orders with several reviews (547): which review counts?</td><td>The latest by <code>review_answer_timestamp</code>, as in the business case.</td></tr>
-<tr><td>3</td><td>Multi-product orders in table B: whose product attributes?</td><td>The most expensive item's category, photos and description length; weight and volume summed.</td></tr>
-<tr><td>4</td><td>File format: CSV or Parquet?</td><td>CSV for now, with no new dependency. Parquet keeps dates and types and is faster, but needs <code>pyarrow</code> added to <code>requirements.txt</code>.</td></tr>
-<tr><td>5</td><td>Script or notebook cells?</td><td>Script: reproducible, testable, and it keeps the notebook about analysis.</td></tr>
+<tr><td><code>is_delivered</code></td><td class="num">2,957 orders</td></tr>
+<tr><td><code>has_items</code> (none delivered)</td><td class="num">775 orders</td></tr>
+<tr><td><code>has_review</code></td><td class="num">768 orders</td></tr>
+<tr><td><code>has_customer_location</code></td><td class="num">279 orders</td></tr>
+<tr><td><code>has_payment</code> (all 3 canceled and without items)</td><td class="num">3 orders</td></tr>
+<tr><td><code>has_seller_location</code></td><td class="num">253 items</td></tr>
+</tbody>
+</table>
+
+<h3>Not in the tables yet</h3>
+<p>Option B above also lists columns that need a rule or belong to the features step (milestone Phase 2). They are not built yet: the main payment type and highest number of instalments, the seller's location for orders with several sellers, the target column <code>is_negative</code>, the derived dates (promised days, handover days, days late) and the customer–seller distance.</p>
+
+<h2 id="decisions">Decisions</h2>
+<p>Made by the data engineer. Recorded with the date and reason in <code>.claude/milestone1.md</code>.</p>
+<table>
+<thead><tr><th>#</th><th>Question</th><th>Suggestion (4 December)</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Which tables: B only, or B and C?</td><td>B and C</td><td><strong>B and C</strong> (D1, 9 December)</td></tr>
+<tr><td>2</td><td>Orders with several reviews (547): which review counts?</td><td>The latest by <code>review_answer_timestamp</code></td><td><strong>The latest</strong>: by creation date, then answer time. Decided in the cleaning (<code>order_reviews</code>, Step 5)</td></tr>
+<tr><td>3</td><td>Multi-product orders in table B: whose product attributes?</td><td>The most expensive item's category, photos and description length; weight and volume summed</td><td><strong>The most expensive product</strong> (D3, 9 December): the highest line total (price × units); a tie goes to the lowest <code>order_item_id</code>; all its details per unit, weight and size included. Fixed before any product feature was compared with the target. Affects 3,235 orders (3.3%), the category only 785 (0.8%). A sensitivity check on single-product orders is pre-registered (milestone task 4.6)</td></tr>
+<tr><td>4</td><td>File format: CSV or Parquet?</td><td>CSV</td><td><strong>CSV</strong> (D6, 9 December)</td></tr>
+<tr><td>5</td><td>Script or notebook cells?</td><td>Script</td><td><strong>Script</strong>; the main notebook runs it (section 3.2)</td></tr>
+<tr><td>6</td><td>Orders with something missing</td><td>Keep, with flags</td><td><strong>Keep all, with flags</strong> (D2, 9 December); each analysis filters explicitly</td></tr>
+<tr><td>7</td><td><code>data/processed/</code> in git?</td><td>Out of git, regenerated</td><td><strong>In git</strong> (9 December)</td></tr>
 </tbody>
 </table>
 
@@ -167,6 +219,7 @@
 <li>All joins are left joins starting from the table named. Zip prefixes were read as text, so leading zeros are kept.</li>
 <li>"True value" totals are sums over the raw <code>order_items.price</code> and <code>order_payments.payment_value</code>.</li>
 <li>Negative rate: <code>review_score ≤ 2</code>. The 14.7% is over 98,673 orders using the latest review. The 16.4% is over the rows of the naive merge.</li>
+<li>Options sections: computed from <code>data/raw</code> on 4 December. What was built: computed from <code>data/cleaned</code> and <code>data/processed</code> on 9 December.</li>
 <li>Not checked here: whether <code>data/raw</code> is byte-identical to the Nextcloud source the profile was run on. The row counts match the profile.</li>
 </ul>
 
