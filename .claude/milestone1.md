@@ -31,6 +31,15 @@ Living document. Edit freely: tick boxes, add, remove or reorder tasks. Every de
 - [ ] 3.1 Each feature on its own: distribution, missing values, extreme values.
 - [ ] 3.2 Each feature against the target: the negative rate per band of values or per category.
 - [ ] 3.3 Mixed-up effects: compare within groups, for example multi-seller orders within on-time orders and within late orders.
+  Done 2026-12-09 for lateness: `notebooks/simpson_paradox.ipynb` → `reports/simpson_paradox.html`. No paradox; all three = D (not explained by lateness): multi orders are late less often (2+ sellers 1.0% vs 6.8%), and the on-time gaps are slightly larger than overall. Open: (a) the reading rule (report section 5) is a proposal awaiting a yes; (b) the one-delivery-date-per-order limit for multi-seller orders is untested; (c) other hidden factors (category, distance) not checked.
+  Set-up decided 2026-12-09 (the Simpson's paradox check):
+  - Late = delivered on a calendar date after the estimated delivery date (delivered on the promised day at any hour = on time).
+  - Orders: delivered, with a review, without `dates_unreliable`.
+  - Three comparisons, each split into on-time and late: multi-seller vs single-seller, multi-item vs single-item, multi-product vs single-product.
+  - Method kept simple: the negative rate in each of the 4 groups, the gap overall and inside each group, each gap with a 95% margin of error. No pooled tests.
+  - Outcome per comparison: A winner and loser swap places (paradox) · B gap gone · C gap smaller · D gap unchanged.
+  - Files: `notebooks/simpson_paradox.ipynb`, `reports/simpson_paradox.html`.
+  - Environment 2026-12-09: Python 3.14.10 installed on the Windows machine, `.venv` created from `requirements.txt`; `scipy` added to `requirements.txt`; `nbconvert` installed in `.venv` only (to run notebooks), not in `requirements.txt`.
 - [ ] 3.4 Over time: orders and the negative rate per month.
 - [ ] 3.5 Note anything missing from the data that the story or the features would need.
 
