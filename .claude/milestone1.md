@@ -17,8 +17,8 @@ Living document. Edit freely: tick boxes, add, remove or reorder tasks. Every de
 - [x] Report every change: `reports/data_cleaning.html`.
 
 ## Phase 1: Integration, building the joined tables
-- [ ] 1.1 A build script that reads `data/cleaned/` and writes the joined tables (structure: decision D1).
-- [ ] 1.2 Self-checks in the script: one row per order, totals equal to the cleaned tables, no orders lost, the negative rate unchanged. Stop if a check fails.
+- [x] 1.1 A build script that reads `data/cleaned/` and writes the joined tables (structure: decision D1). Done 2026-12-09: `scripts/build_tables.py` → `data/processed/order_table.csv` (99,432 × 42), `data/processed/item_table.csv` (112,637 × 25).
+- [x] 1.2 Self-checks in the script: one row per order, totals equal to the cleaned tables, no orders lost, the negative rate unchanged. Stop if a check fails. Done: 20 checks, all pass.
 - [ ] 1.3 List what is missing after the join: orders without a review (768), without items (775), without a location. Treatment: decision D2.
 - [ ] 1.4 Update `reports/join_options.html`. It is out of date: it builds from `data/raw` and keeps `data/processed/` out of git.
 
@@ -47,6 +47,7 @@ Living document. Edit freely: tick boxes, add, remove or reorder tasks. Every de
 - [ ] 4.3 Report effect sizes, not only p-values (with about 96,000 orders almost everything is "significant"). Correct for multiple tests.
 - [ ] 4.4 Optional: mutual information, to catch relationships that are not a straight line.
 - [ ] 4.5 A feature table that ranks the features by evidence, in `reports/`.
+- [ ] 4.6 D3 sensitivity check, pre-registered 2026-12-09 before any product feature was compared with the target: repeat every product-feature analysis on single-product orders only (96.7%) and report whether the conclusions change.
 
 ## Phase 5: The data story
 - [ ] 5.1 Pick a storyline (decision D5).
@@ -59,16 +60,16 @@ Living document. Edit freely: tick boxes, add, remove or reorder tasks. Every de
 
 | # | Question | Options | Decision |
 |---|---|---|---|
-| D1 | Which joined tables? | Order table only · order table and item table · other | open |
-| D2 | Undelivered orders (2,957) and orders without items or a review | Include · leave out · report separately | open |
-| D3 | Orders with several products: whose product details count? | Most expensive item · summed · other | open |
+| D1 | Which joined tables? | Order table only · order table and item table · other | **Order table and item table**, decided 2026-12-09: one row per order (99,432) as the main table, one row per item sold (112,637) for product, seller and category questions |
+| D2 | Undelivered orders (2,957) and orders without items or a review | Include · leave out · report separately | **Include, with flags**, decided 2026-12-09: every order stays in the table with flags (delivered, has items, has review); features that cannot be computed stay empty, including distance for orders without a location (279 customer side, 220 seller side); each analysis filters explicitly |
+| D3 | Orders with several products: whose product details count? | Most expensive item · summed · other | **Most expensive item**, decided 2026-12-09, before any product feature was compared with the target. Reason: simple to explain; it affects only the 3,235 orders (3.3%) with several different products, and the category only 785 (0.8%). Known risk: it assumes the review is about the main item, and the rest of the order is ignored. Details: "most expensive" = highest line total (price × units); a tie goes to the lowest `order_item_id`; weight and size per unit of the chosen product. Sensitivity check pre-registered as task 4.6 |
 | D4 | Test methods and multiple-test correction | As in the table in 4.1 · other | open |
 | D5 | Storyline | The journey of one order · a year at Olist · one seller's point of view · other | open |
-| D6 | File format of the joined tables | CSV · Parquet (needs pyarrow) | open |
+| D6 | File format of the joined tables | CSV · Parquet (needs pyarrow) | **CSV**, decided 2026-12-09: no new package, same as `data/cleaned/`; readers pass `dtype` and `parse_dates` |
 | D7 | Install `scipy` (statistical tests) and `scikit-learn` (mutual information) in `.venv` | Yes · no | **Yes**, installed 2026-12-07: scipy 1.18.1, scikit-learn 1.9.1 |
 | D8 | When is the prediction made? Decides which features may be used. Can wait until modelling | Before delivery · after delivery | open |
 
-## Deliverables (where things go, to confirm)
-- Build script: `scripts/build_tables.py`, writing to `data/processed/`.
+## Deliverables (where things go)
+- Build script: `scripts/build_tables.py`, writing to `data/processed/` (confirmed 2026-12-09).
 - Notebooks: EDA, feature validation and story under `notebooks/`.
 - Reports: the feature analysis as one HTML page in `reports/`.
