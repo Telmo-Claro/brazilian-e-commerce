@@ -30,7 +30,7 @@ Living document. Edit freely: tick boxes, add, remove or reorder tasks. Every de
 ## Phase 3: EDA on the joined data
 - [ ] 3.1 Each feature on its own: distribution, missing values, extreme values.
 - [ ] 3.2 Each feature against the target: the negative rate per band of values or per category.
-- [ ] 3.3 Mixed-up effects: compare within groups, for example multi-seller orders within on-time orders and within late orders.
+- [x] 3.3 Mixed-up effects: compare within groups, for example multi-seller orders within on-time orders and within late orders.
 - [ ] 3.4 Over time: orders and the negative rate per month.
 - [ ] 3.5 Note anything missing from the data that the story or the features would need.
 

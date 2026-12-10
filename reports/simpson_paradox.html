@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simpson's paradox: order type or lateness?</title>
+<style>
+  :root { --fg:#1d2433; --muted:#5b6475; --line:#e3e6ec; --bg:#ffffff; --soft:#f6f7f9; --accent:#2f5fb3; --warn:#b4541a; --ok:#2e7d4f; color-scheme:light; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.7 "Nunito","Varela Round","Quicksand",ui-rounded,"SF Pro Rounded","Ubuntu","Noto Sans",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:860px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:1.9rem; line-height:1.25; margin:0 0 8px; }
+  h2 { font-size:1.3rem; margin:44px 0 12px; padding-top:12px; border-top:1px solid var(--line); }
+  h3 { font-size:1.05rem; margin:28px 0 8px; }
+  p, li { max-width:72ch; }
+  .meta { color:var(--muted); font-size:.92rem; margin-bottom:28px; }
+  .verdict { background:var(--soft); border-left:4px solid var(--accent); padding:16px 20px; border-radius:4px; }
+  .verdict p { margin:.4em 0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 8px; font-size:.95rem; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; background:var(--soft); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; font-size:.75rem; font-weight:600; padding:0 6px; border-radius:3px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .tag.high { color:var(--accent); border-color:var(--accent); }
+  .tag.guess { color:var(--warn); border-color:var(--warn); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; background:var(--soft); padding:1px 5px; border-radius:3px; }
+  .small { color:var(--muted); font-size:.88rem; }
+  .panels { display:flex; flex-wrap:wrap; gap:8px 18px; margin:16px 0 4px; }
+  .panel { margin:0; }
+  .panel figcaption { font-size:.95rem; }
+  .legend { display:flex; gap:14px; font-size:.82rem; color:var(--muted); }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+  .tick { font:11px system-ui,"Segoe UI",sans-serif; fill:#666; font-variant-numeric:tabular-nums; }
+  .pt:hover circle { r:6; }
+  .example td.num { width:22%; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Simpson's paradox: is it the order type, or is it the lateness?</h1>
+<div class="meta">Olist Brazilian e-commerce dataset · Milestone 1, task 3.3 · 9 December 2026 · computed in <code>notebooks/simpson_paradox.ipynb</code> from <code>data/processed/order_table.csv</code> · builds on <a href="business_case_assessment.html">the business case assessment</a> and <a href="join_options.html">the join report</a></div>
+
+<div class="verdict">
+<p><strong>No paradox. Orders with several sellers, items or products get more bad reviews, and lateness does not explain it.</strong></p>
+<p>These orders are late <em>less</em> often than simple orders, not more (2+ sellers: 1.0% late, against 6.8%). Among on-time orders the gap is even a little larger than overall: 46.7% against 8.7% negative for multi-seller orders (z = 45.0). On the agreed scale, all three comparisons come out as <strong>D: not explained by lateness</strong>.</p>
+<p>One open question could change this: the order has only one delivery date, and a multi-seller order may arrive in several parcels <span class="tag guess">guess</span>. That is not checked yet.</p>
+</div>
+
+<p class="small">Confidence tags:
+<span class="tag high">high</span> read from the executed notebook ·
+<span class="tag">med</span> likely, not checked ·
+<span class="tag guess">guess</span> an idea to test. Untagged numbers are all <span class="tag high">high</span>.</p>
+
+<h2>1. The question</h2>
+<p>The business case found that orders from several sellers get far more bad reviews. It also found that late orders get far more bad reviews, and it guessed that the first might be the second in disguise: split shipments arrive late <span class="tag guess">guess</span>.</p>
+<p><strong>Simpson's paradox</strong> is the extreme form of this: a gap points one way over all orders, and the other way inside every subgroup, because a third thing (here: lateness) is linked to both. An invented example of how that would look:</p>
+<table class="example">
+<tr><th>Invented numbers</th><th class="num">Single seller</th><th class="num">Several sellers</th></tr>
+<tr><td>On time</td><td class="num">9%</td><td class="num">8%</td></tr>
+<tr><td>Late</td><td class="num">60%</td><td class="num">55%</td></tr>
+<tr><td>All orders, if several-seller orders were late far more often</td><td class="num">12%</td><td class="num">26%</td></tr>
+</table>
+<p>So the check is simple: compare the gap over all orders with the gap inside the on-time orders and inside the late orders. Four outcomes are possible:</p>
+<table>
+<tr><th>Outcome</th><th>The gap inside on-time and late orders</th><th>Meaning</th></tr>
+<tr><td>A. Paradox</td><td>winner and loser swap places</td><td>the order type is <em>better</em> once lateness is equal</td></tr>
+<tr><td>B. Explained away</td><td>about 0</td><td>the overall gap is lateness, nothing else</td></tr>
+<tr><td>C. Partly explained</td><td>smaller, same sign</td><td>lateness explains part of the gap</td></tr>
+<tr><td>D. Not explained</td><td>about as large as overall</td><td>the order type has an effect of its own</td></tr>
+</table>
+
+<h2>2. Set-up</h2>
+<p>Decided by the data engineer on 9 December 2026, recorded in <code>.claude/milestone1.md</code>, task 3.3:</p>
+<table>
+<tr><th>Choice</th><th>Decision</th></tr>
+<tr><td>Late</td><td>Delivered on a calendar date after the estimated delivery date. Delivered on the promised day, at any hour, counts as on time.</td></tr>
+<tr><td>Orders</td><td>Delivered, with a review, without <code>dates_unreliable</code>: <strong>94,455 orders</strong>, of which 6.7% late and 12.8% negative.</td></tr>
+<tr><td>Comparisons</td><td>2+ sellers vs 1 · 2+ items vs 1 · 2+ products vs 1</td></tr>
+<tr><td>Method</td><td>The negative rate (1–2 stars) per group and the gap between groups, each gap with a <strong>z-score</strong> and a 95% range. No pooled tests.</td></tr>
+</table>
+<p><strong>How to read a z-score.</strong> The <em>standard error</em> is how big a gap you would typically see by chance alone, even if there were no real difference. z = the gap ÷ the standard error. Above 1.96 (or below −1.96), the gap is real, 95% sure. The range is the gap ± 1.96 standard errors, like the ± in an opinion poll. A group with fewer than 5 negative or 5 non-negative reviews is too small for a z-score and is marked "too few orders".</p>
+
+<h2>3. Are multi orders late more often?</h2>
+<p>For lateness to be behind a gap, late orders must get more bad reviews (they do: <strong>62.5%</strong> negative, against <strong>9.3%</strong> for on-time orders) <em>and</em> the multi orders must be late more often. They are not:</p>
+<table>
+<tr><th>Group</th><th class="num">Orders</th><th class="num">Late</th><th class="num">Share late</th></tr>
+<tr><td>1 seller</td><td class="num">93,246</td><td class="num">6,344</td><td class="num"><strong>6.8%</strong></td></tr><tr><td>2+ sellers</td><td class="num">1,209</td><td class="num">12</td><td class="num"><strong>1.0%</strong></td></tr><tr><td>1 item</td><td class="num">85,086</td><td class="num">5,867</td><td class="num"><strong>6.9%</strong></td></tr><tr><td>2+ items</td><td class="num">9,369</td><td class="num">489</td><td class="num"><strong>5.2%</strong></td></tr><tr><td>1 product</td><td class="num">91,375</td><td class="num">6,241</td><td class="num"><strong>6.8%</strong></td></tr><tr><td>2+ products</td><td class="num">3,080</td><td class="num">115</td><td class="num"><strong>3.7%</strong></td></tr>
+</table>
+<p>Every multi group is late less often than its simple counterpart, and multi-seller orders almost never (12 of 1,209). This rules out the simple explanation before any gap is computed.</p>
+
+<h2>4. The gaps, overall and inside each group</h2>
+<p>Each dot is a negative rate, the line through it its ± range (hover for the numbers). A paradox would show as orange above blue in "All orders" but below blue in "On time" and "Late". Here orange stays above blue everywhere.</p>
+<div class="panels">
+<figure class="panel"><figcaption><strong>2+ sellers</strong> vs 1 seller</figcaption><div class="legend"><span><i style="background:#257de0"></i>1 seller</span><span><i style="background:#f47230"></i>2+ sellers</span></div><svg viewBox="0 0 250 250" width="250" height="250" role="img" aria-label="2+ sellers vs 1 seller: negative rate per group"><line x1="38" x2="242" y1="220.0" y2="220.0" stroke="#c2c2c2" stroke-width="1"/><text x="32" y="224.0" text-anchor="end" class="tick">0</text><line x1="38" x2="242" y1="178.8" y2="178.8" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="182.8" text-anchor="end" class="tick">20</text><line x1="38" x2="242" y1="137.6" y2="137.6" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="141.6" text-anchor="end" class="tick">40</text><line x1="38" x2="242" y1="96.4" y2="96.4" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="100.4" text-anchor="end" class="tick">60</text><line x1="38" x2="242" y1="55.2" y2="55.2" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="59.2" text-anchor="end" class="tick">80</text><line x1="38" x2="242" y1="14.0" y2="14.0" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="18.0" text-anchor="end" class="tick">100</text><text x="72.0" y="240" text-anchor="middle" class="tick">All orders</text><g class="pt"><title>1 seller, all orders: 12.4% negative (± range 12.2–12.6), 11,562 of 93,246 orders</title><rect x="52.0" y="185.0" width="18" height="18.9" fill="transparent"/><line x1="61.0" x2="61.0" y1="194.9" y2="194.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="61.0" cy="194.5" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ sellers, all orders: 47.0% negative (± range 44.2–49.8), 568 of 1,209 orders</title><rect x="74.0" y="108.4" width="18" height="29.6" fill="transparent"/><line x1="83.0" x2="83.0" y1="129.0" y2="117.4" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="83.0" cy="123.2" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g><text x="140.0" y="240" text-anchor="middle" class="tick">On time</text><g class="pt"><title>1 seller, on time: 8.7% negative (± range 8.6–8.9), 7,601 of 86,902 orders</title><rect x="120.0" y="192.6" width="18" height="18.8" fill="transparent"/><line x1="129.0" x2="129.0" y1="202.4" y2="201.6" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="129.0" cy="202.0" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ sellers, on time: 46.7% negative (± range 43.9–49.5), 559 of 1,197 orders</title><rect x="142.0" y="109.0" width="18" height="29.6" fill="transparent"/><line x1="151.0" x2="151.0" y1="129.6" y2="118.0" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="151.0" cy="123.8" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g><text x="208.0" y="240" text-anchor="middle" class="tick">Late</text><g class="pt"><title>1 seller, late: 62.4% negative (± range 61.2–63.6), 3,961 of 6,344 orders</title><rect x="188.0" y="79.9" width="18" height="22.9" fill="transparent"/><line x1="197.0" x2="197.0" y1="93.8" y2="88.9" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="197.0" cy="91.4" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ sellers, late: 75.0% negative (± range 50.5–99.5), 9 of 12 orders</title><rect x="210.0" y="6.0" width="18" height="118.9" fill="transparent"/><line x1="219.0" x2="219.0" y1="116.0" y2="15.0" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="219.0" cy="65.5" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g></svg></figure><figure class="panel"><figcaption><strong>2+ items</strong> vs 1 item</figcaption><div class="legend"><span><i style="background:#257de0"></i>1 item</span><span><i style="background:#f47230"></i>2+ items</span></div><svg viewBox="0 0 250 250" width="250" height="250" role="img" aria-label="2+ items vs 1 item: negative rate per group"><line x1="38" x2="242" y1="220.0" y2="220.0" stroke="#c2c2c2" stroke-width="1"/><text x="32" y="224.0" text-anchor="end" class="tick">0</text><line x1="38" x2="242" y1="178.8" y2="178.8" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="182.8" text-anchor="end" class="tick">20</text><line x1="38" x2="242" y1="137.6" y2="137.6" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="141.6" text-anchor="end" class="tick">40</text><line x1="38" x2="242" y1="96.4" y2="96.4" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="100.4" text-anchor="end" class="tick">60</text><line x1="38" x2="242" y1="55.2" y2="55.2" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="59.2" text-anchor="end" class="tick">80</text><line x1="38" x2="242" y1="14.0" y2="14.0" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="18.0" text-anchor="end" class="tick">100</text><text x="72.0" y="240" text-anchor="middle" class="tick">All orders</text><g class="pt"><title>1 item, all orders: 11.3% negative (± range 11.1–11.5), 9,634 of 85,086 orders</title><rect x="52.0" y="187.2" width="18" height="18.9" fill="transparent"/><line x1="61.0" x2="61.0" y1="197.1" y2="196.2" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="61.0" cy="196.7" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ items, all orders: 26.6% negative (± range 25.7–27.5), 2,496 of 9,369 orders</title><rect x="74.0" y="154.3" width="18" height="21.7" fill="transparent"/><line x1="83.0" x2="83.0" y1="167.0" y2="163.3" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="83.0" cy="165.1" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g><text x="140.0" y="240" text-anchor="middle" class="tick">On time</text><g class="pt"><title>1 item, on time: 7.6% negative (± range 7.4–7.7), 5,989 of 79,219 orders</title><rect x="120.0" y="195.0" width="18" height="18.8" fill="transparent"/><line x1="129.0" x2="129.0" y1="204.8" y2="204.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="129.0" cy="204.4" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ items, on time: 24.4% negative (± range 23.6–25.3), 2,171 of 8,880 orders</title><rect x="142.0" y="158.8" width="18" height="21.7" fill="transparent"/><line x1="151.0" x2="151.0" y1="171.5" y2="167.8" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="151.0" cy="169.6" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g><text x="208.0" y="240" text-anchor="middle" class="tick">Late</text><g class="pt"><title>1 item, late: 62.1% negative (± range 60.9–63.4), 3,645 of 5,867 orders</title><rect x="188.0" y="80.5" width="18" height="23.1" fill="transparent"/><line x1="197.0" x2="197.0" y1="94.6" y2="89.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="197.0" cy="92.0" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ items, late: 66.5% negative (± range 62.3–70.6), 325 of 489 orders</title><rect x="210.0" y="65.5" width="18" height="35.2" fill="transparent"/><line x1="219.0" x2="219.0" y1="91.7" y2="74.5" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="219.0" cy="83.1" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g></svg></figure><figure class="panel"><figcaption><strong>2+ products</strong> vs 1 product</figcaption><div class="legend"><span><i style="background:#257de0"></i>1 product</span><span><i style="background:#f47230"></i>2+ products</span></div><svg viewBox="0 0 250 250" width="250" height="250" role="img" aria-label="2+ products vs 1 product: negative rate per group"><line x1="38" x2="242" y1="220.0" y2="220.0" stroke="#c2c2c2" stroke-width="1"/><text x="32" y="224.0" text-anchor="end" class="tick">0</text><line x1="38" x2="242" y1="178.8" y2="178.8" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="182.8" text-anchor="end" class="tick">20</text><line x1="38" x2="242" y1="137.6" y2="137.6" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="141.6" text-anchor="end" class="tick">40</text><line x1="38" x2="242" y1="96.4" y2="96.4" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="100.4" text-anchor="end" class="tick">60</text><line x1="38" x2="242" y1="55.2" y2="55.2" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="59.2" text-anchor="end" class="tick">80</text><line x1="38" x2="242" y1="14.0" y2="14.0" stroke="#e7e7e7" stroke-width="1"/><text x="32" y="18.0" text-anchor="end" class="tick">100</text><text x="72.0" y="240" text-anchor="middle" class="tick">All orders</text><g class="pt"><title>1 product, all orders: 12.1% negative (± range 11.9–12.4), 11,092 of 91,375 orders</title><rect x="52.0" y="185.6" width="18" height="18.9" fill="transparent"/><line x1="61.0" x2="61.0" y1="195.4" y2="194.6" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="61.0" cy="195.0" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ products, all orders: 33.7% negative (± range 32.0–35.4), 1,038 of 3,080 orders</title><rect x="74.0" y="138.1" width="18" height="24.9" fill="transparent"/><line x1="83.0" x2="83.0" y1="154.0" y2="147.1" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="83.0" cy="150.6" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g><text x="140.0" y="240" text-anchor="middle" class="tick">On time</text><g class="pt"><title>1 product, on time: 8.5% negative (± range 8.3–8.6), 7,204 of 85,134 orders</title><rect x="120.0" y="193.2" width="18" height="18.8" fill="transparent"/><line x1="129.0" x2="129.0" y1="203.0" y2="202.2" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="129.0" cy="202.6" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ products, on time: 32.2% negative (± range 30.6–33.9), 956 of 2,965 orders</title><rect x="142.0" y="141.1" width="18" height="24.9" fill="transparent"/><line x1="151.0" x2="151.0" y1="157.0" y2="150.1" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="151.0" cy="153.6" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g><text x="208.0" y="240" text-anchor="middle" class="tick">Late</text><g class="pt"><title>1 product, late: 62.3% negative (± range 61.1–63.5), 3,888 of 6,241 orders</title><rect x="188.0" y="80.2" width="18" height="23.0" fill="transparent"/><line x1="197.0" x2="197.0" y1="94.1" y2="89.2" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="197.0" cy="91.7" r="4.5" fill="#257de0" stroke="#fff" stroke-width="2"/></g><g class="pt"><title>2+ products, late: 71.3% negative (± range 63.0–79.6), 82 of 115 orders</title><rect x="210.0" y="47.1" width="18" height="52.1" fill="transparent"/><line x1="219.0" x2="219.0" y1="90.1" y2="56.1" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="219.0" cy="73.1" r="4.5" fill="#f47230" stroke="#fff" stroke-width="2"/></g></svg></figure>
+</div>
+<h3>2+ sellers vs 1 seller</h3><table><tr><th>Orders</th><th class="num">1 seller</th><th class="num">2+ sellers</th><th class="num">Gap (points)</th><th class="num">Range</th><th class="num">z</th><th>Real gap?</th></tr><tr><td>All orders</td><td class="num">12.4% <span class="small">of 93,246</span></td><td class="num">47.0% <span class="small">of 1,209</span></td><td class="num"><strong>+34.6</strong></td><td class="num">+31.8 to +37.4</td><td class="num">35.7</td><td>yes</td></tr><tr><td>On time</td><td class="num">8.7% <span class="small">of 86,902</span></td><td class="num">46.7% <span class="small">of 1,197</span></td><td class="num"><strong>+38.0</strong></td><td class="num">+35.1 to +40.8</td><td class="num">45.0</td><td>yes</td></tr><tr><td>Late</td><td class="num">62.4% <span class="small">of 6,344</span></td><td class="num">75.0% <span class="small">of 12</span></td><td class="num"><strong>+12.6</strong></td><td class="num">−12.0 to +37.1</td><td class="num">0.9</td><td>too few orders</td></tr></table><h3>2+ items vs 1 item</h3><table><tr><th>Orders</th><th class="num">1 item</th><th class="num">2+ items</th><th class="num">Gap (points)</th><th class="num">Range</th><th class="num">z</th><th>Real gap?</th></tr><tr><td>All orders</td><td class="num">11.3% <span class="small">of 85,086</span></td><td class="num">26.6% <span class="small">of 9,369</span></td><td class="num"><strong>+15.3</strong></td><td class="num">+14.4 to +16.2</td><td class="num">42.1</td><td>yes</td></tr><tr><td>On time</td><td class="num">7.6% <span class="small">of 79,219</span></td><td class="num">24.4% <span class="small">of 8,880</span></td><td class="num"><strong>+16.9</strong></td><td class="num">+16.0 to +17.8</td><td class="num">52.1</td><td>yes</td></tr><tr><td>Late</td><td class="num">62.1% <span class="small">of 5,867</span></td><td class="num">66.5% <span class="small">of 489</span></td><td class="num"><strong>+4.3</strong></td><td class="num">−0.0 to +8.7</td><td class="num">1.9</td><td>no</td></tr></table><h3>2+ products vs 1 product</h3><table><tr><th>Orders</th><th class="num">1 product</th><th class="num">2+ products</th><th class="num">Gap (points)</th><th class="num">Range</th><th class="num">z</th><th>Real gap?</th></tr><tr><td>All orders</td><td class="num">12.1% <span class="small">of 91,375</span></td><td class="num">33.7% <span class="small">of 3,080</span></td><td class="num"><strong>+21.6</strong></td><td class="num">+19.9 to +23.2</td><td class="num">35.2</td><td>yes</td></tr><tr><td>On time</td><td class="num">8.5% <span class="small">of 85,134</span></td><td class="num">32.2% <span class="small">of 2,965</span></td><td class="num"><strong>+23.8</strong></td><td class="num">+22.1 to +25.5</td><td class="num">43.9</td><td>yes</td></tr><tr><td>Late</td><td class="num">62.3% <span class="small">of 6,241</span></td><td class="num">71.3% <span class="small">of 115</span></td><td class="num"><strong>+9.0</strong></td><td class="num">+0.7 to +17.4</td><td class="num">2.0</td><td>yes</td></tr></table>
+<p class="small">Gap = multi minus single, in percentage points.</p>
+
+<h2>5. Reading the outcome</h2>
+<table>
+<tr><th>Comparison</th><th class="num">Overall gap</th><th class="num">On time</th><th>Reading</th><th class="num">Late</th><th>Reading</th><th>Outcome</th></tr>
+<tr><td>2+ sellers vs 1 seller</td><td class="num">+34.6</td><td class="num">+38.0 <span class="small">z 45.0</span></td><td>about as large</td><td class="num">+12.6 <span class="small">z 0.9</span></td><td>too few orders</td><td><strong>D</strong></td></tr><tr><td>2+ items vs 1 item</td><td class="num">+15.3</td><td class="num">+16.9 <span class="small">z 52.1</span></td><td>about as large</td><td class="num">+4.3 <span class="small">z 1.9</span></td><td>about 0</td><td><strong>D</strong></td></tr><tr><td>2+ products vs 1 product</td><td class="num">+21.6</td><td class="num">+23.8 <span class="small">z 43.9</span></td><td>about as large</td><td class="num">+9.0 <span class="small">z 2.0</span></td><td>smaller, same sign</td><td><strong>D</strong></td></tr>
+</table>
+<p>The rule behind the readings is <strong>a proposal that still needs the data engineer's yes</strong>: <em>about 0</em> if z is between −1.96 and 1.96; <em>swap</em> if the gap is real and points the other way (winner and loser swap places); <em>smaller</em> if the whole range lies below the overall gap; otherwise <em>about as large</em>. The outcome is judged on the on-time orders, which are 93% of the orders used.</p>
+<ul>
+<li><strong>Winner and loser never swap places.</strong> Multi orders get more bad reviews overall, among on-time orders and among late orders. There is no Simpson's paradox here.</li>
+<li><strong>Inside the on-time orders, every gap is a little larger than overall</strong>, with z-scores from 43.9 to 52.1. Lateness slightly <em>hides</em> these gaps instead of creating them: the multi orders are rarely late, and late orders are the bad ones.</li>
+<li><strong>Inside the late orders, the gaps shrink</strong>: +4.3 points for items (z 1.9, not a real gap), +9.0 for products (z 2.0, only just real). Once an order is late, about 62% of customers give 1–2 stars whatever they ordered <span class="tag">med</span> for the interpretation. For sellers, 12 late orders are too few to say anything.</li>
+</ul>
+
+<h2>6. What it means for the features</h2>
+<ul>
+<li><code>n_sellers</code>, <code>n_items</code> and <code>n_products</code> carry a signal of their own, separate from lateness, in the data as recorded.</li>
+<li>They are <strong>not independent</strong> of each other: every 2+ seller order also has 2+ items and 2+ products (1,209 of 1,209, checked once on 9 December, not printed by the notebook), and every 2+ product order has 2+ items. They overlap heavily, which matters for the feature correlation step (task 4.2).</li>
+<li>Most bad reviews of multi orders happen on <em>on-time</em> orders, so they belong to the 57% of negative reviews that lateness cannot explain (business case, problem 3).</li>
+</ul>
+
+<h2>7. Limits</h2>
+<ul>
+<li><strong>One delivery date per order.</strong> A multi-seller order may arrive in several parcels, and the recorded date may belong to only one of them <span class="tag guess">guess</span>. Then some "on-time" multi-seller orders were partly late, and their bad reviews would be lateness after all. The 1.0% late rate for multi-seller orders is surprising enough that this should be checked before the result goes into the data story.</li>
+<li><strong>Only lateness was held equal.</strong> Category, price, freight and distance also differ between simple and multi orders and were not checked.</li>
+<li><strong>Late is yes/no.</strong> How late an order was is not used.</li>
+<li><strong>Three overlapping comparisons</strong> are not three independent pieces of evidence.</li>
+<li><strong>A gap is not a cause.</strong> The data shows that multi orders get more bad reviews at equal lateness, not why.</li>
+</ul>
+
+<h2>8. Suggested next steps (not started, each needs a yes)</h2>
+<ol>
+<li>Approve or change the reading rule in section 5.</li>
+<li>Test the parcel idea: for example, compare how often the review was written <em>before</em> the recorded delivery date for multi- and single-seller orders, or read the raw review comments of on-time multi-seller orders with 1–2 stars.</li>
+<li>Repeat the same check with another possible hidden factor, such as product category or distance.</li>
+</ol>
+
+<h2>Method notes</h2>
+<ul class="small">
+<li>Source: <code>data/processed/order_table.csv</code> (99,432 orders), built by <code>scripts/build_tables.py</code>. Filter: delivered, with a review, <code>dates_unreliable</code> False, delivery date present: 94,455 orders.</li>
+<li><code>is_late</code>: delivery date (time of day removed) &gt; estimated delivery date. The notebook checks that the estimated date never has a time of day. With the time of day kept, 1,271 more orders (delivered on the promised day itself) would count as late; this was checked once on 9 December and is not printed by the notebook. <code>is_negative</code>: review score 1 or 2. Both made in memory, not saved.</li>
+<li>Test: two-proportion z-test. z = gap ÷ √(p(1−p)(1/n₁ + 1/n₀)), with p the negative rate of both groups together. Range: gap ± 1.96 × √(p₁(1−p₁)/n₁ + p₀(1−p₀)/n₀). Rate ranges in the chart: p ± 1.96 × √(p(1−p)/n), cut at 0 and 100. Not used when a group has fewer than 5 negative or 5 non-negative reviews.</li>
+<li>Self-checks in the notebook: on-time + late = all orders in every comparison; 2+ sellers and 2+ products are always 2+ items.</li>
+<li>Python 3.14.10, pandas 3.1.2, numpy 2.5.5, matplotlib 3.11.2, on the Windows machine set up on 9 December 2026.</li>
+</ul>
+
+</main>
+</body>
+</html>
