@@ -262,7 +262,7 @@
 <tbody>
 <tr><td><strong>Random Forest</strong> (MVP, after professor feedback)</td><td>Main model. Usually more accurate and more stable than one tree <span class="tag">med</span>. Explained through feature importance (checked with permutation importance), not through one flowchart. Tune number of trees, <code>max_depth</code> and <code>min_samples_leaf</code> with cross-validation, and use <code>class_weight='balanced'</code>.</td></tr>
 <tr><td>Single decision tree (depth 3–4)</td><td>Supporting role: shows the main rules as a readable flowchart for operations. If its score is close to the forest's, little accuracy is lost by reading it.</td></tr>
-<tr><td>Linear regression</td><td>No: the target is a class, not a number. Logistic regression would be a good second model, but it is not on your list.</td></tr>
+<tr><td>Linear regression</td><td>No: the target is a class, not a number. Logistic regression would be a good second model, but it is not on your list. <em>Update 10 December 2026:</em> logistic regression <em>is</em> taught in the course (lecture <em>Regression models</em>, and the recap in <em>k-NN classification evaluation</em>), so it is a candidate within the course methods.</td></tr>
 <tr><td>Time series</td><td>Not for this target. Useful only as background, e.g. the negative rate per month around peak delivery periods <span class="tag guess">guess</span>.</td></tr>
 <tr><td>k-NN</td><td>Good as an accuracy comparison. Gives no rules, needs scaled features, and is slow at prediction time on about 96k rows <span class="tag">med</span>.</td></tr>
 <tr><td>SVM</td><td>Same role: a comparison. May score slightly higher but explains nothing. On 96k rows use a linear SVM or train on a sample <span class="tag">med</span>.</td></tr>
@@ -281,7 +281,7 @@
 <li>Days late = <code>order_delivered_customer_date</code> − <code>order_estimated_delivery_date</code>, in whole days.</li>
 <li>Item and seller counts come from <code>olist_order_items_dataset.csv</code>, aggregated per order.</li>
 <li>These are descriptive checks, not a trained model. No train/test split was used, so the baseline figures are in-sample.</li>
-<li>Before training: the Python kernel the notebook currently uses has no scikit-learn installed.</li>
+<li>Before training: the Python kernel the notebook currently uses has no scikit-learn installed. <em>Update 10 December 2026:</em> resolved, scikit-learn 1.9.1 is installed in <code>.venv</code> (decision D7).</li>
 </ul>
 
 </main>

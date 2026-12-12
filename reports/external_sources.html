@@ -98,25 +98,28 @@ Districts: <code>https://servicodados.ibge.gov.br/api/v1/localidades/distritos</
 </table>
 
 <h2>4. Software</h2>
-<p>The versions installed in the project's <code>.venv</code> on 6 December 2026 <span class="tag high">high</span>:</p>
+<p>The versions installed in the project's <code>.venv</code> on 10 December 2026 <span class="tag high">high</span> (read from <code>.venv</code>; earlier versions in the change log):</p>
 <table>
 <thead><tr><th>Software</th><th>Version</th><th>Used for</th></tr></thead>
 <tbody>
-<tr><td>Python</td><td>3.14.4</td><td>Language. Its standard library provides <code>unicodedata</code> (removing accents), <code>re</code> and <code>difflib</code> (suggesting the closest official name)</td></tr>
-<tr><td>pandas</td><td>3.1.1</td><td>Loading, cleaning and joining the tables</td></tr>
+<tr><td>Python</td><td>3.15.2</td><td>Language. Its standard library provides <code>unicodedata</code> (removing accents), <code>re</code> and <code>difflib</code> (suggesting the closest official name)</td></tr>
+<tr><td>pandas</td><td>3.1.2</td><td>Loading, cleaning and joining the tables</td></tr>
 <tr><td>NumPy</td><td>2.5.5</td><td>Calculations, such as the haversine distance in km</td></tr>
 <tr><td>Matplotlib</td><td>3.11.2</td><td>Charts, such as the geolocation map</td></tr>
 <tr><td>seaborn</td><td>0.13.2</td><td>Charts (imported in <code>main.ipynb</code>)</td></tr>
+<tr><td>SciPy</td><td>1.18.1</td><td>Statistical tests and correlations (<code>notebooks/correlation_tests.ipynb</code>)</td></tr>
+<tr><td>scikit-learn</td><td>1.9.1</td><td>Installed 7 December 2026 (decision D7); not used by any notebook or script in the repo yet</td></tr>
 <tr><td>Jupyter (ipykernel, jupyter_client)</td><td>7.4.0 · 8.10.0</td><td>Running the notebooks</td></tr>
 </tbody>
 </table>
-<p class="small">scikit-learn is listed in <code>requirements.txt</code> but is not installed in <code>.venv</code> yet. Add its version here once the models are built.</p>
+<p class="small">Versions change when <code>.venv</code> is rebuilt. Executed outputs name the version they ran on: the Simpson's paradox report, for example, ran on Python 3.14.10.</p>
 
 <h2>Change log</h2>
 <table>
 <thead><tr><th>Date</th><th>Change</th></tr></thead>
 <tbody>
-<tr><td>2026-12-06</td><td>Page created: Olist dataset, IBGE municipalities and districts, software.</td></tr>
+<tr><td>2026-12-06</td><td>Page created: Olist dataset, IBGE municipalities and districts, software (Python 3.14.4, pandas 3.1.1).</td></tr>
+<tr><td>2026-12-10</td><td>Software versions updated to the current <code>.venv</code>; SciPy and scikit-learn added.</td></tr>
 </tbody>
 </table>
 

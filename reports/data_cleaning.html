@@ -39,7 +39,7 @@
 <main>
 
 <h1>Data cleaning: every change, and why</h1>
-<div class="meta">Brazilian e-commerce (Olist) group project · Milestone 1 · state of 6 December 2026 · source: the notebooks in <code>notebooks/data_cleaning/</code></div>
+<div class="meta">Brazilian e-commerce (Olist) group project · Milestone 1 · state of 6 December 2026, section 13 added 10 December 2026 · source: the notebooks in <code>notebooks/data_cleaning/</code></div>
 
 <p>This report lists every change made to the nine raw tables, with the reason, and every case where we looked at a problem and chose to <strong>keep</strong> the data as it is. Every decision was made by the data engineer after looking at the evidence. All numbers come from the executed notebooks. The raw files in <code>data/raw/</code> are never changed; the cleaned tables are in <code>data/cleaned/</code>.</p>
 
@@ -59,6 +59,7 @@
   <li><a href="#order_reviews">order_reviews</a></li>
   <li><a href="#products">products</a></li>
   <li><a href="#translation">product category translation</a></li>
+  <li><a href="#missing">Missing values: why are they missing?</a></li>
   <li><a href="#open">Still open</a></li>
   <li><a href="#using">Using the cleaned files</a></li>
 </ol>
@@ -221,7 +222,38 @@
 </ul>
 <p class="small">Check: every category in products now has exactly one translation, and every translation is used.</p>
 
-<h2 id="open">13. Still open</h2>
+<h2 id="missing">13. Missing values: why are they missing?</h2>
+<p class="small">Added 10 December 2026. Framework from the course lecture <em>Data Cleaning and Preparation</em> (MCAR, MAR, MNAR). Computed read-only in <code>notebooks/missing_values.ipynb</code> from <code>data/processed/order_table.csv</code> (99,432 orders), the cleaned tables and, for the comment text, the raw reviews file. No data was changed.</p>
+<p>The lecture asks two questions about every gap: <strong>how much is missing</strong>, and <strong>why</strong>. The <em>why</em> decides which treatment is safe:</p>
+<table>
+<thead><tr><th>Mechanism</th><th>Missingness depends on</th><th>Safe treatment (lecture)</th></tr></thead>
+<tbody>
+<tr><td><strong>MCAR</strong>, missing completely at random</td><td>nothing</td><td>delete or simple imputation; no bias, only fewer rows</td></tr>
+<tr><td><strong>MAR</strong>, missing at random</td><td>other, <em>observed</em> columns</td><td>use those columns (model-based imputation, or analyse per group)</td></tr>
+<tr><td><strong>MNAR</strong>, missing not at random</td><td>the missing value itself, or something unobserved</td><td>naive imputation is biased; sensitivity analysis or model the missingness</td></tr>
+</tbody>
+</table>
+<p><strong>How it was checked.</strong> MCAR can be rejected with data: if the rows with a gap differ from the complete rows on columns we <em>can</em> see (status, state, date, negative rate), the gap is not completely random. MAR and MNAR cannot be told apart with data alone, because the value that would decide it is the one that is missing; that part is an argument, and tagged as such. A difference counts as real when z is above 1.96 (two-proportion z, as in the Simpson's paradox report).</p>
+<p><strong>How much.</strong> Every gap below is under 10% of its table, the lecture's "repair" zone. The only columns above 60% ("discard") were the review comment title and message (88.3% and 58.7% empty), already dropped for leakage.</p>
+
+<table>
+<thead><tr><th>Gap</th><th class="num">Orders</th><th>Evidence: missing vs complete</th><th>Mechanism</th></tr></thead>
+<tbody>
+<tr><td>Order dates missing: approved, handed to carrier, delivered</td><td class="num">160 · 1,783 · 2,965</td><td>Almost all follow the <code>order_status</code>: the order never reached that stage (only 14, 2 and 8 have status delivered). Negative rate 51.0% · 83.2% · 78.1%, against 14.6% · 13.5% · 12.8% with the date.</td><td><strong>MAR</strong>, explained by the observed status <span class="tag high">high</span>. Strictly a value that does not exist, not a lost value: it must not be imputed. Strongly linked to the target, so these orders are a group of their own (decision D2).</td></tr>
+<tr><td>Delivered orders without a date (subset of the row above)</td><td class="num">14 · 2 · 8</td><td>Too few to compare.</td><td>Unknown <span class="tag guess">guess</span>.</td></tr>
+<tr><td>No review (no target)</td><td class="num">768</td><td>Not delivered more often: 9.8% still <code>shipped</code> against 1.0% of reviewed orders. More from RJ: 21.5% against 12.9% (z = 7.1).</td><td><strong>Not MCAR</strong> <span class="tag high">high</span>. MAR on status and state, <em>or</em> MNAR if customers skip the survey because of how the order went; the data cannot tell which <span class="tag">med</span>. Rows without a target drop out of every target analysis; the bias that leaves is unknown.</td></tr>
+<tr><td>No items</td><td class="num">775</td><td>All <code>unavailable</code> (603), <code>canceled</code> (164) or not yet sent (8); none delivered. 79.5% negative.</td><td><strong>MAR</strong>, explained by status <span class="tag high">high</span>. As with the dates: nothing was sold, so there is nothing to impute.</td></tr>
+<tr><td>No customer location (zip prefix not in geolocation)</td><td class="num">279</td><td>61.3% of them in DF (Brasília), which holds about 2% of all orders. Negative rate the same: 14.8% against 14.7%.</td><td><strong>MAR</strong>, depends on the state <span class="tag high">high</span>: the geolocation table misses part of DF's prefixes. Not related to the target.</td></tr>
+<tr><td>No seller location</td><td class="num">7 sellers</td><td>Spread over 5 states. Too few to compare.</td><td>MCAR cannot be rejected <span class="tag">med</span>.</td></tr>
+<tr><td>Product category <code>unknown</code> (with name, description and photos empty)</td><td class="num">610 products · 1,413 orders*</td><td>Concentrated in sellers: the top 5 sellers hold 38.6% of these items, against 8.2% of all items. Negative rate 19.0% against 14.6% (z = 4.6). State and status mix the same as other orders.</td><td><strong>Not MCAR</strong> <span class="tag high">high</span>. MAR on the seller (some sellers leave their listings empty) <span class="tag">med</span>. Kept as its own group <code>unknown</code>, which keeps its signal instead of hiding it.</td></tr>
+<tr><td>Product weight and size</td><td class="num">6 products · 22 orders*</td><td>Negative rate 13.6% against 14.7%; too few for a real comparison.</td><td>MCAR cannot be rejected <span class="tag">med</span>.</td></tr>
+<tr><td>Review comment text (column dropped)</td><td class="num">–</td><td>74.7% of negative reviews have a comment, against 35.5% of the others (raw reviews file).</td><td><strong>MNAR-like</strong>: whether a comment is written depends on the score itself <span class="tag high">high</span>. Irrelevant now: the column was dropped for leakage.</td></tr>
+</tbody>
+</table>
+<p class="small">* Orders whose chosen product (decision D3) has this gap.</p>
+<div class="box"><p><strong>What it means.</strong> No gap here is MCAR where it could be tested, so <em>deleting</em> those rows or filling in an overall mean would be unsafe. The current treatment fits the mechanisms: structural gaps (dates, items) stay empty and are handled by flags and filters (D2), the unknown category stays a group of its own, and nothing was imputed during cleaning. If a model later needs imputation (for example distance for the 279 DF customers), it should use the observed column the gap depends on (here the state), fitted on the training set only. That choice belongs to the modelling step and needs a decision.</p></div>
+
+<h2 id="open">14. Still open</h2>
 <table>
 <thead><tr><th>Item</th><th>Where</th><th>When it matters</th></tr></thead>
 <tbody>
@@ -234,7 +266,7 @@
 </tbody>
 </table>
 
-<h2 id="using">14. Using the cleaned files</h2>
+<h2 id="using">15. Using the cleaned files</h2>
 <p>A CSV file does not store column types. Read the files like this, or zip prefixes lose their leading zeros and dates come back as text:</p>
 <table>
 <thead><tr><th>File</th><th>Pass to <code>pd.read_csv</code></th></tr></thead>
